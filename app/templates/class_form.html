@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% block title %}New class — ClassAI{% endblock %}
+{% block title %}New section — ClassAI{% endblock %}
 {% block content %}
-<h2>Create a new class</h2>
-<form method="post" action="/dashboard/classes/new" class="wide-form">
-    <label>Class name
-        <input type="text" name="name" required placeholder="e.g. Software Engineering HND1">
+<h2>New section — {{ course.title }}</h2>
+<p class="muted">A section is a specific offering of this course: its own schedule, students, and join code.</p>
+<form method="post" action="/dashboard/courses/{{ course.id }}/sections/new" class="wide-form">
+    <label>Section name
+        <input type="text" name="name" required placeholder="e.g. Fall 2026, or Morning batch, or HND1">
     </label>
     <label>Head of Department
         <input type="text" name="hod_name">
@@ -30,6 +31,6 @@
     <label>Required materials (one per line)
         <textarea name="required_materials" rows="4"></textarea>
     </label>
-    <button type="submit" class="btn">Create class</button>
+    <button type="submit" class="btn">Create section</button>
 </form>
 {% endblock %}

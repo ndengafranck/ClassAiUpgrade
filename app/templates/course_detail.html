@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ course.title }} — ClassAI{% endblock %}
+{% block content %}
+<div class="dash-header">
+    <div>
+        <h2>{{ course.title }}</h2>
+        {% if course.code %}<p class="muted">{{ course.code }}</p>{% endif %}
+    </div>
+    <a href="/dashboard/courses/{{ course.id }}/sections/new" class="btn">+ New section</a>
+</div>
+{% if course.description %}<p class="muted">{{ course.description }}</p>{% endif %}
+
+<h3>Sections</h3>
+<p class="muted">Each section is a specific offering of this course — its own schedule, students, and join code (e.g. different semesters or class times).</p>
+
+{% if not course.sections %}
+    <p class="muted">No sections yet. Add one to get a join code students can use.</p>
+{% else %}
+<div class="class-grid">
+    {% for s in course.sections %}
+    <div class="class-card">
+        <h3>{{ s.name }}</h3>
+        <p class="muted">{{ s.schedule or "Schedule not set" }}</p>
+        <p class="join-code">Join code: <strong>{{ s.join_code }}</strong></p>
+        <div class="card-actions">
+            <a href="/dashboard/classes/{{ s.id }}" class="btn-small">Manage</a>
+            <a href="/classes/{{ s.id }}" class="btn-small-outline">Open chat</a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

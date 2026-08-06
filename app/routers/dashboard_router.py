@@ -27,9 +27,9 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
         return RedirectResponse(url="/login", status_code=303)
 
     if user.role == models.Role.INSTRUCTOR or user.role == models.Role.ADMIN:
-        classrooms = db.query(models.ClassRoom).filter(models.ClassRoom.instructor_id == user.id).all()
+        courses = db.query(models.Course).filter(models.Course.instructor_id == user.id).all()
         return templates.TemplateResponse(
-            "dashboard_instructor.html", {"request": request, "user": user, "classrooms": classrooms}
+            "dashboard_instructor.html", {"request": request, "user": user, "courses": courses}
         )
     else:
         return templates.TemplateResponse(
@@ -37,17 +37,83 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
         )
 
 
-@router.get("/dashboard/classes/new", response_class=HTMLResponse)
-def new_class_form(request: Request, db: Session = Depends(get_db)):
+# ---------------------------------------------------------------------------
+# Courses: what an instructor teaches. A course holds no schedule/join-code
+# of its own -- those live on its Sections (ClassRoom rows) below.
+# ---------------------------------------------------------------------------
+
+@router.get("/dashboard/courses/new", response_class=HTMLResponse)
+def new_course_form(request: Request, db: Session = Depends(get_db)):
     user = auth.get_current_user(request, db)
     if not user or user.role == models.Role.STUDENT:
         return RedirectResponse(url="/login", status_code=303)
-    return templates.TemplateResponse("class_form.html", {"request": request, "user": user, "classroom": None})
+    return templates.TemplateResponse("course_form.html", {"request": request, "user": user})
 
 
-@router.post("/dashboard/classes/new")
-def create_class(
+@router.post("/dashboard/courses/new")
+def create_course(
     request: Request,
+    title: str = Form(...),
+    code: str = Form(""),
+    description: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    user = auth.get_current_user(request, db)
+    if not user or user.role == models.Role.STUDENT:
+        return RedirectResponse(url="/login", status_code=303)
+
+    course = models.Course(
+        org_id=user.org_id,
+        instructor_id=user.id,
+        title=title.strip(),
+        code=code.strip(),
+        description=description.strip(),
+    )
+    db.add(course)
+    db.commit()
+    db.refresh(course)
+    return RedirectResponse(url=f"/dashboard/courses/{course.id}", status_code=303)
+
+
+@router.get("/dashboard/courses/{course_id}", response_class=HTMLResponse)
+def course_detail(request: Request, course_id: int, db: Session = Depends(get_db)):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=303)
+    course = db.query(models.Course).filter(
+        models.Course.id == course_id, models.Course.instructor_id == user.id
+    ).first()
+    if not course:
+        return RedirectResponse(url="/dashboard", status_code=303)
+    return templates.TemplateResponse(
+        "course_detail.html", {"request": request, "user": user, "course": course}
+    )
+
+
+# ---------------------------------------------------------------------------
+# Sections: a specific offering of a course (its own schedule, join code,
+# students, assignments). Stored as ClassRoom rows.
+# ---------------------------------------------------------------------------
+
+@router.get("/dashboard/courses/{course_id}/sections/new", response_class=HTMLResponse)
+def new_section_form(request: Request, course_id: int, db: Session = Depends(get_db)):
+    user = auth.get_current_user(request, db)
+    if not user or user.role == models.Role.STUDENT:
+        return RedirectResponse(url="/login", status_code=303)
+    course = db.query(models.Course).filter(
+        models.Course.id == course_id, models.Course.instructor_id == user.id
+    ).first()
+    if not course:
+        return RedirectResponse(url="/dashboard", status_code=303)
+    return templates.TemplateResponse(
+        "class_form.html", {"request": request, "user": user, "classroom": None, "course": course}
+    )
+
+
+@router.post("/dashboard/courses/{course_id}/sections/new")
+def create_section(
+    request: Request,
+    course_id: int,
     name: str = Form(...),
     hod_name: str = Form(""),
     delegate_name: str = Form(""),
@@ -62,10 +128,16 @@ def create_class(
     user = auth.get_current_user(request, db)
     if not user or user.role == models.Role.STUDENT:
         return RedirectResponse(url="/login", status_code=303)
+    course = db.query(models.Course).filter(
+        models.Course.id == course_id, models.Course.instructor_id == user.id
+    ).first()
+    if not course:
+        return RedirectResponse(url="/dashboard", status_code=303)
 
     classroom = models.ClassRoom(
         org_id=user.org_id,
         instructor_id=user.id,
+        course_id=course.id,
         name=name.strip(),
         hod_name=hod_name.strip(),
         delegate_name=delegate_name.strip(),

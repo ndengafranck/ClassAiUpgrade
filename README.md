@@ -14,10 +14,20 @@ What changed from your original ClassAI:
   falls back to keyword matching (your original logic, bug-fixed — the old
   version lowercased the query then checked for `"HOD"` uppercase, so that
   branch never matched).
-- **Instructor dashboard**: create classes, edit info, add assignments and
-  important dates, see the join code to share with students — no more
-  hardcoding class info directly in `app.py`.
-- **Persistent chat history** per student per class.
+- **AI web search for books/PDFs/links**: the AI can now actually search the
+  internet using DuckDuckGo (free, no API key) when a student asks it to find
+  something — a textbook, a PDF, a tutorial. It's wired in as a real tool call:
+  the model decides when it needs to search, gets real results back, and only
+  cites URLs that actually came from search — it won't invent links.
+- **Group chat per class**: a shared thread visible to the instructor and
+  every enrolled student. Typing `@ai <question>` publicly asks the AI and
+  posts its answer in the thread for everyone to see.
+- **QR code join**: students and instructors can both generate/share a QR
+  code (`/classes/{id}/share`) that lets anyone scan-to-join instantly.
+- **Courses → Sections**: instructors now have a teaching profile of
+  Courses (e.g. "Software Engineering"), and each Course can have multiple
+  Sections (offerings with their own schedule/students/join-code) — instead
+  of instructors creating flat, one-off "classes."
 
 ## Setup
 

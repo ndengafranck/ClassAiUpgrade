@@ -211,6 +211,15 @@ input:focus, textarea:focus { outline: 1px solid var(--accent); }
     border-radius: 8px;
     margin-bottom: 10px;
 }
+.share-link-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+.share-link-row input {
+    flex: 1;
+    font-size: 0.8rem;
+}
 .inline-form { display: flex; gap: 8px; margin-bottom: 24px; }
 .inline-form input { width: auto; flex: 1; }
 
@@ -230,6 +239,7 @@ input:focus, textarea:focus { outline: 1px solid var(--accent); }
 .msg { display: flex; }
 .msg-user { justify-content: flex-end; }
 .msg-assistant { justify-content: flex-start; }
+.msg-other { justify-content: flex-start; }
 .bubble {
     max-width: 75%;
     padding: 10px 14px;
@@ -238,7 +248,9 @@ input:focus, textarea:focus { outline: 1px solid var(--accent); }
     font-size: 0.92rem;
 }
 .msg-user .bubble { background: var(--accent); color: white; border-bottom-right-radius: 2px; }
-.msg-assistant .bubble { background: var(--panel-2); border: 1px solid var(--border); border-bottom-left-radius: 2px; }
+.msg-assistant .bubble { background: var(--panel-2); border: 1px solid var(--accent-2); border-bottom-left-radius: 2px; }
+.msg-other .bubble { background: var(--panel-2); border: 1px solid var(--border); border-bottom-left-radius: 2px; }
+.sender-name { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
 
 .chat-form { display: flex; gap: 10px; }
 .chat-form input { flex: 1; }

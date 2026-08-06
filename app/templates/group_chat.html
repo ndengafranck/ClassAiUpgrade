@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{{ classroom.display_name }} — Group chat — ClassAI{% endblock %}
+{% block content %}
+<div class="dash-header">
+    <h2>{{ classroom.display_name }} — Group chat</h2>
+    <a href="/classes/{{ classroom.id }}" class="btn-small-outline">Private AI chat</a>
+</div>
+<p class="muted">Everyone in this class sees this thread. Start a message with <code>@ai</code> to ask the AI a question publicly — e.g. <code>@ai when is the next assignment due?</code></p>
+
+<div class="chat-box" id="chat-box">
+    {% for m in thread %}
+        {% if m.is_ai %}
+        <div class="msg msg-assistant">
+            <div class="bubble">
+                <span class="sender-name">ClassAI</span><br>
+                {{ m.content }}
+            </div>
+        </div>
+        {% elif m.sender_id == user.id %}
+        <div class="msg msg-user">
+            <div class="bubble">{{ m.content }}</div>
+        </div>
+        {% else %}
+        <div class="msg msg-other">
+            <div class="bubble">
+                <span class="sender-name">{{ m.sender.name if m.sender else "Unknown" }}</span><br>
+                {{ m.content }}
+            </div>
+        </div>
+        {% endif %}
+    {% else %}
+        <p class="muted">No messages yet — say hello, or ask the AI something with @ai.</p>
+    {% endfor %}
+</div>
+
+<form method="post" action="/classes/{{ classroom.id }}/group/send" class="chat-form">
+    <input type="text" name="message" placeholder="Message the class, or @ai your question" required autofocus>
+    <button type="submit" class="btn">Send</button>
+</form>
+
+<script>
+    const box = document.getElementById('chat-box');
+    box.scrollTop = box.scrollHeight;
+</script>
+{% endblock %}

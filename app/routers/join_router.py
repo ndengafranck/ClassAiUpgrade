@@ -44,17 +44,41 @@ def join_by_code(request: Request, code: str, db: Session = Depends(get_db)):
     return RedirectResponse(url=f"/classes/{classroom.id}", status_code=303)
 
 
-@router.get("/dashboard/classes/{class_id}/qrcode.png")
-def class_qrcode(request: Request, class_id: int, db: Session = Depends(get_db)):
-    """Generates a QR code PNG that encodes this class's join link."""
+def _can_access_class(user: models.User, classroom: models.ClassRoom) -> bool:
+    if classroom.instructor_id == user.id:
+        return True
+    return classroom in user.classrooms
+
+
+@router.get("/classes/{class_id}/share", response_class=HTMLResponse)
+def share_class(request: Request, class_id: int, db: Session = Depends(get_db)):
+    """Share page with QR code + join code — available to the instructor AND any enrolled student."""
     user = auth.get_current_user(request, db)
     if not user:
         return RedirectResponse(url="/login", status_code=303)
 
-    classroom = db.query(models.ClassRoom).filter(
-        models.ClassRoom.id == class_id, models.ClassRoom.instructor_id == user.id
-    ).first()
-    if not classroom:
+    classroom = db.query(models.ClassRoom).filter(models.ClassRoom.id == class_id).first()
+    if not classroom or not _can_access_class(user, classroom):
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    join_url = str(request.base_url) + f"join/{classroom.join_code}"
+    return templates.TemplateResponse(
+        "class_share.html",
+        {"request": request, "user": user, "classroom": classroom, "join_url": join_url},
+    )
+
+
+@router.get("/classes/{class_id}/qrcode.png")
+def class_qrcode(request: Request, class_id: int, db: Session = Depends(get_db)):
+    """Generates a QR code PNG that encodes this class's join link.
+    Available to the instructor AND any student already enrolled, so students
+    can pull other students into a class they're already part of."""
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    classroom = db.query(models.ClassRoom).filter(models.ClassRoom.id == class_id).first()
+    if not classroom or not _can_access_class(user, classroom):
         return RedirectResponse(url="/dashboard", status_code=303)
 
     join_url = str(request.base_url) + f"join/{classroom.join_code}"

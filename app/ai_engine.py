@@ -9,11 +9,13 @@ If no GROQ_API_KEY is configured, the app falls back to the original
 keyword-matching logic so the app still works out of the box.
 """
 import os
+import json
+import re
 import logging
 from dotenv import load_dotenv
 from sqlalchemy.orm import Session
 
-from . import models
+from . import models, web_search
 
 load_dotenv()
 
@@ -41,7 +43,9 @@ else:
 
 def _build_context(classroom: models.ClassRoom) -> str:
     """Turns the classroom's structured data into plain text context for the model."""
-    lines = [f"Class name: {classroom.name}"]
+    lines = [f"Class name: {classroom.display_name}"]
+    if classroom.course and classroom.course.description:
+        lines.append(f"Course description: {classroom.course.description}")
     if classroom.instructor and classroom.instructor.name:
         lines.append(f"Instructor (created this class): {classroom.instructor.name}")
     if classroom.hod_name:
@@ -76,11 +80,36 @@ def _build_context(classroom: models.ClassRoom) -> str:
     return "\n".join(lines)
 
 
+SEARCH_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "search_web",
+        "description": (
+            "Search the public internet. Use this when a student asks you to find "
+            "something you don't already know from the class information — e.g. "
+            "a textbook or PDF, a tutorial, documentation, or any other external "
+            "resource. Do not use it for class logistics questions (schedule, "
+            "instructor, assignments) — those come only from the class information."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "The search query, e.g. 'Introduction to Algorithms CLRS 4th edition pdf'",
+                }
+            },
+            "required": ["query"],
+        },
+    },
+}
+
+
 def _ai_answer(classroom: models.ClassRoom, question: str, history: list) -> str:
     context = _build_context(classroom)
 
     system_prompt = (
-        "You are the assistant for a single university/school class, and you handle two "
+        "You are the assistant for a single university/school class, and you handle three "
         "different kinds of questions differently:\n\n"
         "1. CLASS LOGISTICS questions (instructor/HOD/delegate name, schedule, location, "
         "office hours, syllabus link, contact email, required materials, assignment due dates, "
@@ -95,6 +124,10 @@ def _ai_answer(classroom: models.ClassRoom, question: str, history: list) -> str
         "restricted to only that text for these questions. For homework help, guide the student's "
         "thinking rather than just handing over a finished answer, unless they clearly just need "
         "a quick factual check.\n\n"
+        "3. FIND-SOMETHING-ONLINE questions (find a book, a PDF, a tutorial, a link to download "
+        "something, 'search for...') — use the search_web tool to find real results, then present "
+        "the actual titles and URLs you got back. Never invent a URL. If search comes back empty "
+        "or isn't available, say so honestly instead of making something up.\n\n"
         "Keep answers concise and friendly, and make clear which mode you're answering in only "
         "if it's ambiguous which one the student meant.\n\n"
         f"--- CLASS INFORMATION ---\n{context}\n--- END CLASS INFORMATION ---"
@@ -105,13 +138,86 @@ def _ai_answer(classroom: models.ClassRoom, question: str, history: list) -> str
         messages.append({"role": h.role, "content": h.content})
     messages.append({"role": "user", "content": question})
 
-    completion = _client.chat.completions.create(
-        model=GROQ_MODEL,
-        messages=messages,
-        temperature=0.3,
-        max_tokens=300,
-    )
-    return completion.choices[0].message.content.strip()
+    tools = [SEARCH_TOOL] if web_search.is_available() else None
+
+    try:
+        completion = _client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=messages,
+            temperature=0.3,
+            max_tokens=500,
+            tools=tools,
+            tool_choice="auto" if tools else None,
+        )
+    except Exception as e:
+        # Groq/Llama sometimes emits the tool call as plain text
+        # (`<function=search_web{"query": "..."}></function>`) instead of a
+        # proper structured call, which Groq's own parser then rejects with
+        # a 400 "tool_use_failed". Recover by pulling the query straight out
+        # of the error, running the search ourselves, and asking again
+        # without tools so it can't fail the same way twice.
+        if "tool_use_failed" in str(e) and tools:
+            logger.warning("Groq tool_use_failed, recovering manually: %s", e)
+            match = re.search(r'search_web\{"query":\s*"([^"]+)"', str(e))
+            query = match.group(1) if match else question
+            results = web_search.search_web(query)
+            messages.append({
+                "role": "system",
+                "content": (
+                    "Web search results for '" + query + "':\n"
+                    + (json.dumps(results) if results else "No results found.")
+                ),
+            })
+            retry = _client.chat.completions.create(
+                model=GROQ_MODEL,
+                messages=messages,
+                temperature=0.3,
+                max_tokens=500,
+            )
+            return retry.choices[0].message.content.strip()
+        raise
+
+    reply = completion.choices[0].message
+
+    # If the model wants to search, run the search(es), feed results back, and
+    # ask it to produce the final answer. Cap at one round-trip so a flaky model
+    # can't loop forever calling tools.
+    if reply.tool_calls:
+        messages.append({
+            "role": "assistant",
+            "content": reply.content or "",
+            "tool_calls": [
+                {
+                    "id": tc.id,
+                    "type": "function",
+                    "function": {"name": tc.function.name, "arguments": tc.function.arguments},
+                }
+                for tc in reply.tool_calls
+            ],
+        })
+        for tc in reply.tool_calls:
+            if tc.function.name == "search_web":
+                try:
+                    args = json.loads(tc.function.arguments)
+                    query = args.get("query", question)
+                except (json.JSONDecodeError, TypeError):
+                    query = question
+                results = web_search.search_web(query)
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tc.id,
+                    "content": json.dumps(results) if results else "No results found.",
+                })
+
+        final = _client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=messages,
+            temperature=0.3,
+            max_tokens=500,
+        )
+        return final.choices[0].message.content.strip()
+
+    return reply.content.strip()
 
 
 def _keyword_answer(classroom: models.ClassRoom, question: str) -> str:

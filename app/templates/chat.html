@@ -1,7 +1,13 @@
 {% extends "base.html" %}
-{% block title %}{{ classroom.name }} — ClassAI{% endblock %}
+{% block title %}{{ classroom.display_name }} — ClassAI{% endblock %}
 {% block content %}
-<h2>{{ classroom.name }}</h2>
+<div class="dash-header">
+    <h2>{{ classroom.display_name }}</h2>
+    <div>
+        <a href="/classes/{{ classroom.id }}/group" class="btn-small-outline">Group chat</a>
+        <a href="/classes/{{ classroom.id }}/share" class="btn-small-outline">Invite a classmate</a>
+    </div>
+</div>
 <p class="muted">Ask me about the schedule, assignments, materials, important dates, or office hours.</p>
 
 <div class="chat-box" id="chat-box">

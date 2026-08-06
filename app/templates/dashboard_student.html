@@ -8,10 +8,11 @@
 <div class="class-grid">
     {% for c in classrooms %}
     <div class="class-card">
-        <h3>{{ c.name }}</h3>
+        <h3>{{ c.display_name }}</h3>
         <p class="muted">{{ c.schedule or "Schedule not set" }}</p>
         <div class="card-actions">
             <a href="/classes/{{ c.id }}" class="btn-small">Ask a question</a>
+            <a href="/classes/{{ c.id }}/share" class="btn-small-outline">Invite</a>
         </div>
     </div>
     {% endfor %}

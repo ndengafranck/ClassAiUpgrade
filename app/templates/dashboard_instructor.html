@@ -2,22 +2,21 @@
 {% block title %}Dashboard — ClassAI{% endblock %}
 {% block content %}
 <div class="dash-header">
-    <h2>Your classes</h2>
-    <a href="/dashboard/classes/new" class="btn">+ New class</a>
+    <h2>Courses you teach</h2>
+    <a href="/dashboard/courses/new" class="btn">+ New course</a>
 </div>
 
-{% if not classrooms %}
-    <p class="muted">You haven't created a class yet. Create one to get a join code for your students.</p>
+{% if not courses %}
+    <p class="muted">You haven't added a course yet. Create one, then add a section (a specific class offering) to get a join code for students.</p>
 {% else %}
 <div class="class-grid">
-    {% for c in classrooms %}
+    {% for c in courses %}
     <div class="class-card">
-        <h3>{{ c.name }}</h3>
-        <p class="muted">{{ c.schedule or "Schedule not set" }}</p>
-        <p class="join-code">Join code: <strong>{{ c.join_code }}</strong></p>
+        <h3>{{ c.title }}</h3>
+        {% if c.code %}<p class="muted">{{ c.code }}</p>{% endif %}
+        <p class="muted">{{ c.sections|length }} section{{ "s" if c.sections|length != 1 else "" }}</p>
         <div class="card-actions">
-            <a href="/dashboard/classes/{{ c.id }}" class="btn-small">Manage</a>
-            <a href="/classes/{{ c.id }}" class="btn-small-outline">Open chat</a>
+            <a href="/dashboard/courses/{{ c.id }}" class="btn-small">Manage</a>
         </div>
     </div>
     {% endfor %}

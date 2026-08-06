@@ -3,7 +3,7 @@ import secrets
 import enum
 
 from sqlalchemy import (
-    Column, Integer, String, ForeignKey, DateTime, Date, Text, Enum, Table
+    Column, Integer, String, ForeignKey, DateTime, Date, Text, Enum, Table, Boolean
 )
 from sqlalchemy.orm import relationship
 
@@ -53,16 +53,41 @@ class User(Base):
 
     organization = relationship("Organization", back_populates="users")
     classrooms = relationship("ClassRoom", secondary=enrollments, back_populates="students")
+    courses = relationship("Course", back_populates="instructor", cascade="all, delete-orphan",
+                            foreign_keys="Course.instructor_id")
 
 
-class ClassRoom(Base):
-    __tablename__ = "classrooms"
+class Course(Base):
+    """
+    An instructor's teaching subject, e.g. "Software Engineering 1".
+    A Course can have multiple Sections (ClassRoom) — e.g. different semesters,
+    cohorts, or times of day — each with its own students and join code.
+    """
+    __tablename__ = "courses"
 
     id = Column(Integer, primary_key=True, index=True)
     org_id = Column(Integer, ForeignKey("organizations.id"), nullable=False)
     instructor_id = Column(Integer, ForeignKey("users.id"), nullable=False)
 
-    name = Column(String, nullable=False)
+    title = Column(String, nullable=False)
+    code = Column(String, default="")  # e.g. "CS101"
+    description = Column(Text, default="")
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    instructor = relationship("User", back_populates="courses")
+    sections = relationship("ClassRoom", back_populates="course", cascade="all, delete-orphan")
+
+
+class ClassRoom(Base):
+    """A specific section/offering of a Course — has its own schedule, students, and join code."""
+    __tablename__ = "classrooms"
+
+    id = Column(Integer, primary_key=True, index=True)
+    org_id = Column(Integer, ForeignKey("organizations.id"), nullable=False)
+    instructor_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    course_id = Column(Integer, ForeignKey("courses.id"), nullable=True)  # nullable for pre-existing rows
+
+    name = Column(String, nullable=False)  # section label, e.g. "Section A" or "Fall 2026"
     hod_name = Column(String, default="")
     delegate_name = Column(String, default="")
     schedule = Column(String, default="")
@@ -76,11 +101,20 @@ class ClassRoom(Base):
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
     organization = relationship("Organization", back_populates="classrooms")
-    instructor = relationship("User")
+    instructor = relationship("User", foreign_keys=[instructor_id])
+    course = relationship("Course", back_populates="sections")
     students = relationship("User", secondary=enrollments, back_populates="classrooms")
     assignments = relationship("Assignment", back_populates="classroom", cascade="all, delete-orphan")
     important_dates = relationship("ImportantDate", back_populates="classroom", cascade="all, delete-orphan")
     messages = relationship("ChatMessage", back_populates="classroom", cascade="all, delete-orphan")
+    group_messages = relationship("GroupMessage", back_populates="classroom", cascade="all, delete-orphan")
+
+    @property
+    def display_name(self) -> str:
+        """What students/instructors see: 'Course title — Section name' if it has a course, else just name."""
+        if self.course:
+            return f"{self.course.title} — {self.name}"
+        return self.name
 
 
 class Assignment(Base):
@@ -117,3 +151,18 @@ class ChatMessage(Base):
 
     classroom = relationship("ClassRoom", back_populates="messages")
     user = relationship("User")
+
+
+class GroupMessage(Base):
+    """A message in a class's shared group chat, visible to the instructor and every enrolled student."""
+    __tablename__ = "group_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    classroom_id = Column(Integer, ForeignKey("classrooms.id"), nullable=False)
+    sender_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # null when is_ai=True
+    is_ai = Column(Boolean, default=False, nullable=False)
+    content = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    classroom = relationship("ClassRoom", back_populates="group_messages")
+    sender = relationship("User")

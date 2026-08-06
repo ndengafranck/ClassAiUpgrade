@@ -10,3 +10,4 @@ groq==0.11.0
 httpx==0.27.2
 psycopg2-binary==2.9.9
 qrcode[pil]==7.4.2
+duckduckgo-search==6.3.0

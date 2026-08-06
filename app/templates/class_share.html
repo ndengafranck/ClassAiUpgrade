@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Share {{ classroom.display_name }} — ClassAI{% endblock %}
+{% block content %}
+<h2>Invite someone to {{ classroom.display_name }}</h2>
+<p class="muted">Anyone who scans this or opens the link below joins the class instantly.</p>
+
+<div class="qr-panel">
+    <img src="/classes/{{ classroom.id }}/qrcode.png" alt="QR code to join {{ classroom.display_name }}" class="qr-image">
+    <p class="join-code">Join code: <strong>{{ classroom.join_code }}</strong></p>
+    <div class="share-link-row">
+        <input type="text" id="join-link" value="{{ join_url }}" readonly>
+        <button type="button" class="btn-small" onclick="copyLink()">Copy</button>
+    </div>
+    <p id="copied-msg" class="muted" style="display:none;">Link copied!</p>
+</div>
+
+<a href="/classes/{{ classroom.id }}" class="btn-outline">Back to class</a>
+
+<script>
+    function copyLink() {
+        const input = document.getElementById('join-link');
+        input.select();
+        navigator.clipboard.writeText(input.value).then(() => {
+            document.getElementById('copied-msg').style.display = 'block';
+        });
+    }
+</script>
+{% endblock %}

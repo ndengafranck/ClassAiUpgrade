@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Manage {{ classroom.name }} — ClassAI{% endblock %}
 {% block content %}
+{% if classroom.course %}
+<p class="muted"><a href="/dashboard/courses/{{ classroom.course.id }}">← {{ classroom.course.title }}</a></p>
+{% endif %}
 <div class="dash-header">
     <h2>{{ classroom.name }}</h2>
     <a href="/classes/{{ classroom.id }}" class="btn-small-outline">Open chat</a>
@@ -8,7 +11,7 @@
 <p class="join-code">Share this join code with students: <strong>{{ classroom.join_code }}</strong></p>
 
 <div class="qr-panel">
-    <img src="/dashboard/classes/{{ classroom.id }}/qrcode.png" alt="QR code to join {{ classroom.name }}" class="qr-image">
+    <img src="/classes/{{ classroom.id }}/qrcode.png" alt="QR code to join {{ classroom.name }}" class="qr-image">
     <p class="muted">Students can scan this to join instantly, or use the code above.</p>
 </div>
 

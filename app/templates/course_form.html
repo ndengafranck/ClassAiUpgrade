@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}New course — ClassAI{% endblock %}
+{% block content %}
+<h2>Add a course you teach</h2>
+<form method="post" action="/dashboard/courses/new" class="wide-form">
+    <label>Course title
+        <input type="text" name="title" required placeholder="e.g. Software Engineering">
+    </label>
+    <label>Course code (optional)
+        <input type="text" name="code" placeholder="e.g. CS101">
+    </label>
+    <label>Description (optional)
+        <textarea name="description" rows="3" placeholder="What this course covers"></textarea>
+    </label>
+    <button type="submit" class="btn">Create course</button>
+</form>
+{% endblock %}
