@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
 from . import auth
-from .routers import auth_router, dashboard_router, chat_router
+from .routers import auth_router, dashboard_router, chat_router, join_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -18,6 +18,7 @@ templates = Jinja2Templates(directory="app/templates")
 app.include_router(auth_router.router)
 app.include_router(dashboard_router.router)
 app.include_router(chat_router.router)
+app.include_router(join_router.router)
 
 
 @app.get("/", response_class=HTMLResponse)

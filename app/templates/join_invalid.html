@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Invalid join link — ClassAI{% endblock %}
+{% block content %}
+<section class="auth-card">
+    <h2>That join code isn't valid</h2>
+    <p class="muted">The code "{{ code }}" doesn't match any class. Double-check the QR code or link with your instructor.</p>
+    <a href="/signup" class="btn">Sign up manually</a>
+</section>
+{% endblock %}

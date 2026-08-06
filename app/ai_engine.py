@@ -9,6 +9,7 @@ If no GROQ_API_KEY is configured, the app falls back to the original
 keyword-matching logic so the app still works out of the box.
 """
 import os
+import logging
 from dotenv import load_dotenv
 from sqlalchemy.orm import Session
 
@@ -16,21 +17,33 @@ from . import models
 
 load_dotenv()
 
+logger = logging.getLogger("classai.ai_engine")
+logging.basicConfig(level=logging.INFO)
+
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
 GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 
 _client = None
-if GROQ_API_KEY:
+_init_error = None
+
+if not GROQ_API_KEY:
+    logger.warning("GROQ_API_KEY is not set — running in keyword-fallback mode.")
+else:
     try:
         from groq import Groq
         _client = Groq(api_key=GROQ_API_KEY)
-    except Exception:
+        logger.info("Groq client initialized OK (model=%s).", GROQ_MODEL)
+    except Exception as e:
+        _init_error = str(e)
         _client = None
+        logger.error("Failed to initialize Groq client: %s", e)
 
 
 def _build_context(classroom: models.ClassRoom) -> str:
     """Turns the classroom's structured data into plain text context for the model."""
     lines = [f"Class name: {classroom.name}"]
+    if classroom.instructor and classroom.instructor.name:
+        lines.append(f"Instructor (created this class): {classroom.instructor.name}")
     if classroom.hod_name:
         lines.append(f"Head of Department: {classroom.hod_name}")
     if classroom.delegate_name:
@@ -67,12 +80,23 @@ def _ai_answer(classroom: models.ClassRoom, question: str, history: list) -> str
     context = _build_context(classroom)
 
     system_prompt = (
-        "You are the information assistant for a single university/school class. "
-        "Answer ONLY using the class information provided below. "
-        "If the answer isn't in the provided information, say you don't have "
-        "that information and suggest the student contact the instructor or HOD. "
-        "Keep answers short and direct (1-4 sentences), friendly, and specific to this class. "
-        "Do not make up dates, names, or links that are not in the context.\n\n"
+        "You are the assistant for a single university/school class, and you handle two "
+        "different kinds of questions differently:\n\n"
+        "1. CLASS LOGISTICS questions (instructor/HOD/delegate name, schedule, location, "
+        "office hours, syllabus link, contact email, required materials, assignment due dates, "
+        "important dates like exams/midterms) — answer ONLY using the class information given "
+        "below. Never guess or invent a name, date, or link. If the specific fact isn't in the "
+        "information provided, say you don't have that information and suggest the student "
+        "contact the instructor or HOD.\n\n"
+        "2. LEARNING HELP questions (explaining a concept, helping think through an assignment, "
+        "study tips, 'how should I approach this') — you may use your general knowledge to "
+        "actually help, the same way a helpful tutor would. Use the class information below for "
+        "context (e.g. what materials/topics the class covers) where relevant, but you are not "
+        "restricted to only that text for these questions. For homework help, guide the student's "
+        "thinking rather than just handing over a finished answer, unless they clearly just need "
+        "a quick factual check.\n\n"
+        "Keep answers concise and friendly, and make clear which mode you're answering in only "
+        "if it's ambiguous which one the student meant.\n\n"
         f"--- CLASS INFORMATION ---\n{context}\n--- END CLASS INFORMATION ---"
     )
 
@@ -94,6 +118,9 @@ def _keyword_answer(classroom: models.ClassRoom, question: str) -> str:
     """Original rule-based fallback, fixed and grounded on live DB data."""
     q = question.lower().strip()
 
+    if "instructor" in q or "who created" in q or "who made" in q or "who owns" in q:
+        instructor_name = classroom.instructor.name if classroom.instructor else "not set"
+        return f"This class was created by {instructor_name}, the instructor for {classroom.name}."
     if "hod" in q or "head of department" in q:
         return f"The Head of Department for {classroom.name} is {classroom.hod_name or 'not set'}."
     if "delegate" in q:
@@ -128,14 +155,21 @@ def _keyword_answer(classroom: models.ClassRoom, question: str) -> str:
     if "hello" in q or "hi" == q:
         return f"Hello! I can answer questions about {classroom.name} — try asking about the schedule, assignments, or office hours."
 
-    return "I'm not sure about that. Try asking about the schedule, assignments, materials, important dates, or office hours — or contact your instructor directly."
+    return (
+        "I can only answer questions about class logistics right now (instructor, schedule, "
+        "assignments, materials, important dates, office hours) — I don't have an AI connected "
+        "for open-ended help like explaining concepts or working through assignments. "
+        "Ask your instructor to add a GROQ_API_KEY to enable that."
+    )
 
 
 def answer_query(db: Session, classroom: models.ClassRoom, question: str, history: list) -> str:
     if _client is not None:
         try:
             return _ai_answer(classroom, question, history)
-        except Exception:
-            # Network/API hiccup -> fall back gracefully instead of crashing the chat
-            return _keyword_answer(classroom, question)
-    return _keyword_answer(classroom, question)
+        except Exception as e:
+            # Network/API hiccup -> fall back gracefully instead of crashing the chat,
+            # but log it so it's actually diagnosable instead of a silent swallow.
+            logger.error("Groq API call failed: %s", e)
+            return "[AI unavailable, offline mode] " + _keyword_answer(classroom, question)
+    return "[AI not connected, offline mode] " + _keyword_answer(classroom, question)

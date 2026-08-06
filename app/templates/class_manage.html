@@ -7,6 +7,11 @@
 </div>
 <p class="join-code">Share this join code with students: <strong>{{ classroom.join_code }}</strong></p>
 
+<div class="qr-panel">
+    <img src="/dashboard/classes/{{ classroom.id }}/qrcode.png" alt="QR code to join {{ classroom.name }}" class="qr-image">
+    <p class="muted">Students can scan this to join instantly, or use the code above.</p>
+</div>
+
 <div class="manage-grid">
     <div class="panel">
         <h3>Class info</h3>

@@ -194,6 +194,23 @@ input:focus, textarea:focus { outline: 1px solid var(--accent); }
     border-bottom: 1px solid var(--border);
     font-size: 0.9rem;
 }
+.qr-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+    max-width: 260px;
+    margin: 16px 0 28px;
+}
+.qr-image {
+    width: 200px;
+    height: 200px;
+    background: white;
+    padding: 8px;
+    border-radius: 8px;
+    margin-bottom: 10px;
+}
 .inline-form { display: flex; gap: 8px; margin-bottom: 24px; }
 .inline-form input { width: auto; flex: 1; }
 

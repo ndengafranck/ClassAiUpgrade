@@ -11,8 +11,10 @@ templates = Jinja2Templates(directory="app/templates")
 
 
 @router.get("/signup", response_class=HTMLResponse)
-def signup_form(request: Request):
-    return templates.TemplateResponse("signup.html", {"request": request, "error": None})
+def signup_form(request: Request, join_code: str = ""):
+    return templates.TemplateResponse(
+        "signup.html", {"request": request, "error": None, "join_code": join_code}
+    )
 
 
 @router.post("/signup")
