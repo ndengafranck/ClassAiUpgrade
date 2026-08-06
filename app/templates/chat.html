@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ classroom.name }} — ClassAI{% endblock %}
+{% block content %}
+<h2>{{ classroom.name }}</h2>
+<p class="muted">Ask me about the schedule, assignments, materials, important dates, or office hours.</p>
+
+<div class="chat-box" id="chat-box">
+    {% for m in history %}
+        <div class="msg msg-{{ m.role }}">
+            <div class="bubble">{{ m.content }}</div>
+        </div>
+    {% else %}
+        <p class="muted">No messages yet — ask your first question below.</p>
+    {% endfor %}
+</div>
+
+<form method="post" action="/classes/{{ classroom.id }}/ask" class="chat-form">
+    <input type="text" name="question" placeholder="e.g. When is the next assignment due?" required autofocus>
+    <button type="submit" class="btn">Ask</button>
+</form>
+
+<script>
+    const box = document.getElementById('chat-box');
+    box.scrollTop = box.scrollHeight;
+</script>
+{% endblock %}

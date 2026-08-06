@@ -1,0 +1,70 @@
+# ClassAI (v2 — multi-tenant SaaS)
+
+What changed from your original ClassAI:
+
+- **Real auth**: bcrypt-hashed passwords, signed session cookies. The old
+  login route accepted any password — that's fixed.
+- **Database-backed, multi-tenant**: `Organization → ClassRoom → Users`.
+  Any instructor can sign up and create their own class(es); students join
+  with a per-class join code. This is the same shape as your certificate
+  platform (Org / Template / Certificate), just for class Q&A instead.
+- **Real AI answers, grounded in the class's own data**: uses Groq's free
+  API (Llama 3.3 70B) with the class info injected as context, so it won't
+  invent dates/links. If you don't set a `GROQ_API_KEY`, it automatically
+  falls back to keyword matching (your original logic, bug-fixed — the old
+  version lowercased the query then checked for `"HOD"` uppercase, so that
+  branch never matched).
+- **Instructor dashboard**: create classes, edit info, add assignments and
+  important dates, see the join code to share with students — no more
+  hardcoding class info directly in `app.py`.
+- **Persistent chat history** per student per class.
+
+## Setup
+
+```bash
+python -m venv venv
+source venv/bin/activate      # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Edit `.env`:
+- `SECRET_KEY` — any long random string.
+- `GROQ_API_KEY` — free key from https://console.groq.com/keys (no card
+  required). Leave blank to run in keyword-fallback mode.
+- `DATABASE_URL` — defaults to a local SQLite file, works out of the box.
+  For production, point it at a free Postgres instance (Render, Railway,
+  Supabase, Neon all have free tiers).
+
+Run it:
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Visit `http://localhost:8000`.
+
+## How it works
+
+1. An instructor signs up (creates an Organization + becomes its first
+   user), then creates a class from the dashboard. Each class gets a random
+   join code like `A1B2C3`.
+2. Students sign up with that join code, which enrolls them in the class.
+3. Students ask questions on `/classes/{id}` — the app builds a context
+   string from that class's stored info (schedule, assignments, dates,
+   materials, etc.) and sends it + the question to Groq's API, so answers
+   stay grounded in real data instead of hallucinating.
+
+## Deploying
+
+Any host that runs a standard ASGI app works (Render, Railway, Fly.io).
+Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+Add `SECRET_KEY`, `GROQ_API_KEY`, and `DATABASE_URL` as environment
+variables on the host — don't commit `.env`.
+
+## Notes / next steps if you want to keep pushing this
+
+- Add rate limiting on `/classes/{id}/ask` if you open this up publicly —
+  free API tiers have limits.
+- Add "forgot password" (currently there's no reset flow).
+- Add an admin role for organizations with multiple instructors.

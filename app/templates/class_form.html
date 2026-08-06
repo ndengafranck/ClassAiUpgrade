@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}New class — ClassAI{% endblock %}
+{% block content %}
+<h2>Create a new class</h2>
+<form method="post" action="/dashboard/classes/new" class="wide-form">
+    <label>Class name
+        <input type="text" name="name" required placeholder="e.g. Software Engineering HND1">
+    </label>
+    <label>Head of Department
+        <input type="text" name="hod_name">
+    </label>
+    <label>Class delegate
+        <input type="text" name="delegate_name">
+    </label>
+    <label>Schedule
+        <input type="text" name="schedule" placeholder="e.g. Mon/Wed/Fri 1:00 PM - 1:50 PM">
+    </label>
+    <label>Location
+        <input type="text" name="location" placeholder="e.g. Building 7, Room 301">
+    </label>
+    <label>Syllabus link
+        <input type="url" name="syllabus_link">
+    </label>
+    <label>Office hours
+        <input type="text" name="office_hours">
+    </label>
+    <label>Contact email
+        <input type="email" name="contact_email">
+    </label>
+    <label>Required materials (one per line)
+        <textarea name="required_materials" rows="4"></textarea>
+    </label>
+    <button type="submit" class="btn">Create class</button>
+</form>
+{% endblock %}

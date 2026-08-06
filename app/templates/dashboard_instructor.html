@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — ClassAI{% endblock %}
+{% block content %}
+<div class="dash-header">
+    <h2>Your classes</h2>
+    <a href="/dashboard/classes/new" class="btn">+ New class</a>
+</div>
+
+{% if not classrooms %}
+    <p class="muted">You haven't created a class yet. Create one to get a join code for your students.</p>
+{% else %}
+<div class="class-grid">
+    {% for c in classrooms %}
+    <div class="class-card">
+        <h3>{{ c.name }}</h3>
+        <p class="muted">{{ c.schedule or "Schedule not set" }}</p>
+        <p class="join-code">Join code: <strong>{{ c.join_code }}</strong></p>
+        <div class="card-actions">
+            <a href="/dashboard/classes/{{ c.id }}" class="btn-small">Manage</a>
+            <a href="/classes/{{ c.id }}" class="btn-small-outline">Open chat</a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

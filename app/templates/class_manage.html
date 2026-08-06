@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Manage {{ classroom.name }} — ClassAI{% endblock %}
+{% block content %}
+<div class="dash-header">
+    <h2>{{ classroom.name }}</h2>
+    <a href="/classes/{{ classroom.id }}" class="btn-small-outline">Open chat</a>
+</div>
+<p class="join-code">Share this join code with students: <strong>{{ classroom.join_code }}</strong></p>
+
+<div class="manage-grid">
+    <div class="panel">
+        <h3>Class info</h3>
+        <form method="post" action="/dashboard/classes/{{ classroom.id }}/update">
+            <label>Class name
+                <input type="text" name="name" value="{{ classroom.name }}" required>
+            </label>
+            <label>Head of Department
+                <input type="text" name="hod_name" value="{{ classroom.hod_name }}">
+            </label>
+            <label>Class delegate
+                <input type="text" name="delegate_name" value="{{ classroom.delegate_name }}">
+            </label>
+            <label>Schedule
+                <input type="text" name="schedule" value="{{ classroom.schedule }}">
+            </label>
+            <label>Location
+                <input type="text" name="location" value="{{ classroom.location }}">
+            </label>
+            <label>Syllabus link
+                <input type="url" name="syllabus_link" value="{{ classroom.syllabus_link }}">
+            </label>
+            <label>Office hours
+                <input type="text" name="office_hours" value="{{ classroom.office_hours }}">
+            </label>
+            <label>Contact email
+                <input type="email" name="contact_email" value="{{ classroom.contact_email }}">
+            </label>
+            <label>Required materials (one per line)
+                <textarea name="required_materials" rows="4">{{ classroom.required_materials }}</textarea>
+            </label>
+            <button type="submit" class="btn">Save changes</button>
+        </form>
+    </div>
+
+    <div class="panel">
+        <h3>Assignments</h3>
+        <ul class="item-list">
+            {% for a in classroom.assignments %}
+            <li>{{ a.name }} — <span class="muted">{{ a.due_date or "no date" }}</span></li>
+            {% else %}
+            <li class="muted">No assignments yet.</li>
+            {% endfor %}
+        </ul>
+        <form method="post" action="/dashboard/classes/{{ classroom.id }}/assignments" class="inline-form">
+            <input type="text" name="name" placeholder="Assignment name" required>
+            <input type="date" name="due_date">
+            <button type="submit" class="btn-small">Add</button>
+        </form>
+
+        <h3>Important dates</h3>
+        <ul class="item-list">
+            {% for d in classroom.important_dates %}
+            <li>{{ d.description }} — <span class="muted">{{ d.date or "no date" }}</span></li>
+            {% else %}
+            <li class="muted">No important dates yet.</li>
+            {% endfor %}
+        </ul>
+        <form method="post" action="/dashboard/classes/{{ classroom.id }}/dates" class="inline-form">
+            <input type="text" name="description" placeholder="e.g. Midterm exam" required>
+            <input type="date" name="date">
+            <button type="submit" class="btn-small">Add</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

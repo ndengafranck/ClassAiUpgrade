@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}ClassAI — AI assistant for your class{% endblock %}
+{% block content %}
+<section class="hero">
+    <h1>An AI assistant for every class.</h1>
+    <p>Instructors set up their class once — schedule, assignments, office hours, important dates.
+       Students get instant, accurate answers instead of digging through group chats.</p>
+    <div class="hero-actions">
+        <a href="/signup" class="btn">Get started free</a>
+        <a href="/login" class="btn-outline">Log in</a>
+    </div>
+</section>
+
+<section class="features">
+    <div class="feature-card">
+        <h3>For instructors</h3>
+        <p>Create a class, add your schedule, materials, assignments and important dates.
+           Share a join code with students — that's it.</p>
+    </div>
+    <div class="feature-card">
+        <h3>For students</h3>
+        <p>Join with your class code and ask questions in plain language: "when's the next assignment due?",
+           "what are the office hours?"</p>
+    </div>
+    <div class="feature-card">
+        <h3>Real AI, grounded in your data</h3>
+        <p>Answers come from your class's actual information — no made-up dates or links.</p>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Sign up — ClassAI{% endblock %}
+{% block content %}
+<section class="auth-card">
+    <h2>Create your account</h2>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+    <div class="role-toggle">
+        <button type="button" class="role-btn active" data-role="student">I'm a student</button>
+        <button type="button" class="role-btn" data-role="instructor">I'm an instructor</button>
+    </div>
+
+    <form method="post" action="/signup">
+        <input type="hidden" name="role" id="role" value="student">
+
+        <label>Full name
+            <input type="text" name="name" required>
+        </label>
+        <label>Email
+            <input type="email" name="email" required>
+        </label>
+        <label>Password
+            <input type="password" name="password" required minlength="6">
+        </label>
+
+        <div id="student-fields">
+            <label>Class join code
+                <input type="text" name="join_code" placeholder="e.g. A1B2C3">
+            </label>
+        </div>
+
+        <div id="instructor-fields" style="display:none;">
+            <label>School / organization name
+                <input type="text" name="org_name" placeholder="e.g. Logbessou Polytechnic">
+            </label>
+        </div>
+
+        <button type="submit" class="btn">Sign up</button>
+    </form>
+    <p class="muted">Already have an account? <a href="/login">Log in</a></p>
+</section>
+
+<script>
+    const roleInput = document.getElementById('role');
+    const studentFields = document.getElementById('student-fields');
+    const instructorFields = document.getElementById('instructor-fields');
+    document.querySelectorAll('.role-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            const role = btn.dataset.role;
+            roleInput.value = role;
+            studentFields.style.display = role === 'student' ? 'block' : 'none';
+            instructorFields.style.display = role === 'instructor' ? 'block' : 'none';
+        });
+    });
+</script>
+{% endblock %}

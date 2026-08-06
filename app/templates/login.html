@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Log in — ClassAI{% endblock %}
+{% block content %}
+<section class="auth-card">
+    <h2>Log in</h2>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <form method="post" action="/login">
+        <label>Email
+            <input type="email" name="email" required>
+        </label>
+        <label>Password
+            <input type="password" name="password" required>
+        </label>
+        <button type="submit" class="btn">Log in</button>
+    </form>
+    <p class="muted">No account? <a href="/signup">Sign up</a></p>
+</section>
+{% endblock %}

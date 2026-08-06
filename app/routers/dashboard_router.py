@@ -1,0 +1,170 @@
+import datetime
+from fastapi import APIRouter, Depends, Request, Form
+from fastapi.responses import RedirectResponse, HTMLResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy.orm import Session
+
+from .. import models, auth
+from ..database import get_db
+
+router = APIRouter()
+templates = Jinja2Templates(directory="app/templates")
+
+
+def _parse_date(value: str):
+    if not value:
+        return None
+    try:
+        return datetime.datetime.strptime(value.strip(), "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+@router.get("/dashboard", response_class=HTMLResponse)
+def dashboard(request: Request, db: Session = Depends(get_db)):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=303)
+
+    if user.role == models.Role.INSTRUCTOR or user.role == models.Role.ADMIN:
+        classrooms = db.query(models.ClassRoom).filter(models.ClassRoom.instructor_id == user.id).all()
+        return templates.TemplateResponse(
+            "dashboard_instructor.html", {"request": request, "user": user, "classrooms": classrooms}
+        )
+    else:
+        return templates.TemplateResponse(
+            "dashboard_student.html", {"request": request, "user": user, "classrooms": user.classrooms}
+        )
+
+
+@router.get("/dashboard/classes/new", response_class=HTMLResponse)
+def new_class_form(request: Request, db: Session = Depends(get_db)):
+    user = auth.get_current_user(request, db)
+    if not user or user.role == models.Role.STUDENT:
+        return RedirectResponse(url="/login", status_code=303)
+    return templates.TemplateResponse("class_form.html", {"request": request, "user": user, "classroom": None})
+
+
+@router.post("/dashboard/classes/new")
+def create_class(
+    request: Request,
+    name: str = Form(...),
+    hod_name: str = Form(""),
+    delegate_name: str = Form(""),
+    schedule: str = Form(""),
+    location: str = Form(""),
+    syllabus_link: str = Form(""),
+    office_hours: str = Form(""),
+    contact_email: str = Form(""),
+    required_materials: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    user = auth.get_current_user(request, db)
+    if not user or user.role == models.Role.STUDENT:
+        return RedirectResponse(url="/login", status_code=303)
+
+    classroom = models.ClassRoom(
+        org_id=user.org_id,
+        instructor_id=user.id,
+        name=name.strip(),
+        hod_name=hod_name.strip(),
+        delegate_name=delegate_name.strip(),
+        schedule=schedule.strip(),
+        location=location.strip(),
+        syllabus_link=syllabus_link.strip(),
+        office_hours=office_hours.strip(),
+        contact_email=contact_email.strip(),
+        required_materials=required_materials.strip(),
+    )
+    db.add(classroom)
+    db.commit()
+    db.refresh(classroom)
+    return RedirectResponse(url=f"/dashboard/classes/{classroom.id}", status_code=303)
+
+
+@router.get("/dashboard/classes/{class_id}", response_class=HTMLResponse)
+def manage_class(request: Request, class_id: int, db: Session = Depends(get_db)):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=303)
+    classroom = db.query(models.ClassRoom).filter(
+        models.ClassRoom.id == class_id, models.ClassRoom.instructor_id == user.id
+    ).first()
+    if not classroom:
+        return RedirectResponse(url="/dashboard", status_code=303)
+    return templates.TemplateResponse(
+        "class_manage.html", {"request": request, "user": user, "classroom": classroom}
+    )
+
+
+@router.post("/dashboard/classes/{class_id}/update")
+def update_class(
+    request: Request,
+    class_id: int,
+    name: str = Form(...),
+    hod_name: str = Form(""),
+    delegate_name: str = Form(""),
+    schedule: str = Form(""),
+    location: str = Form(""),
+    syllabus_link: str = Form(""),
+    office_hours: str = Form(""),
+    contact_email: str = Form(""),
+    required_materials: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=303)
+    classroom = db.query(models.ClassRoom).filter(
+        models.ClassRoom.id == class_id, models.ClassRoom.instructor_id == user.id
+    ).first()
+    if not classroom:
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    classroom.name = name.strip()
+    classroom.hod_name = hod_name.strip()
+    classroom.delegate_name = delegate_name.strip()
+    classroom.schedule = schedule.strip()
+    classroom.location = location.strip()
+    classroom.syllabus_link = syllabus_link.strip()
+    classroom.office_hours = office_hours.strip()
+    classroom.contact_email = contact_email.strip()
+    classroom.required_materials = required_materials.strip()
+    db.commit()
+    return RedirectResponse(url=f"/dashboard/classes/{class_id}", status_code=303)
+
+
+@router.post("/dashboard/classes/{class_id}/assignments")
+def add_assignment(
+    request: Request, class_id: int, name: str = Form(...), due_date: str = Form(""), db: Session = Depends(get_db)
+):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=303)
+    classroom = db.query(models.ClassRoom).filter(
+        models.ClassRoom.id == class_id, models.ClassRoom.instructor_id == user.id
+    ).first()
+    if not classroom:
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    db.add(models.Assignment(classroom_id=class_id, name=name.strip(), due_date=_parse_date(due_date)))
+    db.commit()
+    return RedirectResponse(url=f"/dashboard/classes/{class_id}", status_code=303)
+
+
+@router.post("/dashboard/classes/{class_id}/dates")
+def add_important_date(
+    request: Request, class_id: int, description: str = Form(...), date: str = Form(""), db: Session = Depends(get_db)
+):
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=303)
+    classroom = db.query(models.ClassRoom).filter(
+        models.ClassRoom.id == class_id, models.ClassRoom.instructor_id == user.id
+    ).first()
+    if not classroom:
+        return RedirectResponse(url="/dashboard", status_code=303)
+
+    db.add(models.ImportantDate(classroom_id=class_id, description=description.strip(), date=_parse_date(date)))
+    db.commit()
+    return RedirectResponse(url=f"/dashboard/classes/{class_id}", status_code=303)
