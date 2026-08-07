@@ -279,3 +279,99 @@ def answer_query(db: Session, classroom: models.ClassRoom, question: str, histor
             logger.error("Groq API call failed: %s", e)
             return "[AI unavailable, offline mode] " + _keyword_answer(classroom, question)
     return "[AI not connected, offline mode] " + _keyword_answer(classroom, question)
+
+
+def draft_course(description: str) -> dict:
+    """
+    Turns an instructor's rough spoken/typed description of a course into
+    structured fields (title, code, description) they can review and edit
+    before saving. Returns {} if the AI isn't available or the call fails --
+    callers should fall back to letting the instructor fill the form by hand.
+    """
+    if _client is None:
+        return {}
+
+    system_prompt = (
+        "You turn an instructor's rough description of a course they teach into "
+        "structured fields. Respond with ONLY a JSON object, no markdown formatting, "
+        "no explanation, in exactly this shape: "
+        '{"title": "...", "code": "...", "description": "..."}\n'
+        "- title: a short, clear course name (e.g. 'Software Engineering 1').\n"
+        "- code: a short course code like 'CS101' if one is inferable from what they said, "
+        "otherwise an empty string -- never invent one.\n"
+        "- description: a clean 2-4 sentence rewrite of what the course covers, based only "
+        "on what the instructor actually said, polished into clear written English."
+    )
+
+    try:
+        completion = _client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": description},
+            ],
+            temperature=0.3,
+            max_tokens=300,
+        )
+        raw = completion.choices[0].message.content.strip()
+        raw = re.sub(r"^```(json)?|```$", "", raw, flags=re.MULTILINE).strip()
+        data = json.loads(raw)
+        return {
+            "title": str(data.get("title", "")).strip(),
+            "code": str(data.get("code", "")).strip(),
+            "description": str(data.get("description", "")).strip(),
+        }
+    except Exception as e:
+        logger.error("draft_course failed: %s", e)
+        return {}
+
+
+def draft_section(description: str, course_title: str = "") -> dict:
+    """
+    Turns an instructor's rough description of a section (a specific class
+    offering) into structured fields they can review and edit before saving.
+    Only fills in what was actually said -- never invents a schedule, HOD
+    name, delegate, or contact info the instructor didn't mention.
+    Returns {} if the AI isn't available or the call fails.
+    """
+    if _client is None:
+        return {}
+
+    course_line = f"This section belongs to the course: {course_title}\n" if course_title else ""
+
+    system_prompt = (
+        "You turn an instructor's rough description of a class section into structured "
+        "fields. Respond with ONLY a JSON object, no markdown, no explanation, in exactly "
+        "this shape:\n"
+        '{"name": "...", "hod_name": "...", "delegate_name": "...", "schedule": "...", '
+        '"location": "...", "office_hours": "...", "contact_email": "...", "required_materials": "..."}\n\n'
+        "CRITICAL RULE: only fill in a field if the instructor actually said something that "
+        "maps to it. If they didn't mention a Head of Department, delegate, schedule, location, "
+        "office hours, contact email, or materials, leave that field as an empty string. "
+        "Never invent a name, time, email, or place that wasn't stated.\n\n"
+        "- name: a short label for this specific section/offering (e.g. 'Fall 2026', "
+        "'Morning batch', 'Section A') based on what they said, or empty string if unclear.\n"
+        "- required_materials: if books/tools/software were mentioned, list them one per line "
+        "in this string separated by \\n, otherwise empty string.\n"
+        f"{course_line}"
+    )
+
+    try:
+        completion = _client.chat.completions.create(
+            model=GROQ_MODEL,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": description},
+            ],
+            temperature=0.2,
+            max_tokens=400,
+        )
+        raw = completion.choices[0].message.content.strip()
+        raw = re.sub(r"^```(json)?|```$", "", raw, flags=re.MULTILINE).strip()
+        data = json.loads(raw)
+        fields = ["name", "hod_name", "delegate_name", "schedule", "location",
+                   "office_hours", "contact_email", "required_materials"]
+        return {f: str(data.get(f, "")).strip() for f in fields}
+    except Exception as e:
+        logger.error("draft_section failed: %s", e)
+        return {}

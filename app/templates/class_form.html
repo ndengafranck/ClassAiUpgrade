@@ -3,34 +3,79 @@
 {% block content %}
 <h2>New section — {{ course.title }}</h2>
 <p class="muted">A section is a specific offering of this course: its own schedule, students, and join code.</p>
-<form method="post" action="/dashboard/courses/{{ course.id }}/sections/new" class="wide-form">
+
+<div class="ai-draft-panel">
+    <label>Describe this section to the AI (optional)
+        <textarea id="ai-description" rows="3" placeholder="e.g. Fall 2026 morning batch, meets Mon/Wed/Fri 9-10am in Room 301, office hours Tuesday 2-4pm, HOD is Dr. Nkeng"></textarea>
+    </label>
+    <button type="button" class="btn-small" id="ai-draft-btn">Generate with AI</button>
+    <span id="ai-draft-status" class="muted"></span>
+</div>
+
+<form method="post" action="/dashboard/courses/{{ course.id }}/sections/new" class="wide-form" id="section-form">
     <label>Section name
-        <input type="text" name="name" required placeholder="e.g. Fall 2026, or Morning batch, or HND1">
+        <input type="text" name="name" id="f-name" required placeholder="e.g. Fall 2026, or Morning batch, or HND1">
     </label>
     <label>Head of Department
-        <input type="text" name="hod_name">
+        <input type="text" name="hod_name" id="f-hod_name">
     </label>
     <label>Class delegate
-        <input type="text" name="delegate_name">
+        <input type="text" name="delegate_name" id="f-delegate_name">
     </label>
     <label>Schedule
-        <input type="text" name="schedule" placeholder="e.g. Mon/Wed/Fri 1:00 PM - 1:50 PM">
+        <input type="text" name="schedule" id="f-schedule" placeholder="e.g. Mon/Wed/Fri 1:00 PM - 1:50 PM">
     </label>
     <label>Location
-        <input type="text" name="location" placeholder="e.g. Building 7, Room 301">
+        <input type="text" name="location" id="f-location" placeholder="e.g. Building 7, Room 301">
     </label>
     <label>Syllabus link
-        <input type="url" name="syllabus_link">
+        <input type="url" name="syllabus_link" id="f-syllabus_link">
     </label>
     <label>Office hours
-        <input type="text" name="office_hours">
+        <input type="text" name="office_hours" id="f-office_hours">
     </label>
     <label>Contact email
-        <input type="email" name="contact_email">
+        <input type="email" name="contact_email" id="f-contact_email">
     </label>
     <label>Required materials (one per line)
-        <textarea name="required_materials" rows="4"></textarea>
+        <textarea name="required_materials" id="f-required_materials" rows="4"></textarea>
     </label>
     <button type="submit" class="btn">Create section</button>
 </form>
+
+<script>
+    document.getElementById('ai-draft-btn').addEventListener('click', async function () {
+        const desc = document.getElementById('ai-description').value.trim();
+        const status = document.getElementById('ai-draft-status');
+        if (!desc) {
+            status.textContent = 'Type a description first.';
+            return;
+        }
+        status.textContent = 'Generating…';
+        try {
+            const res = await fetch(window.location.pathname.replace('/new', '/ai-draft'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'description=' + encodeURIComponent(desc),
+            });
+            const data = await res.json();
+            if (data.draft) {
+                const d = data.draft;
+                if (d.name) document.getElementById('f-name').value = d.name;
+                document.getElementById('f-hod_name').value = d.hod_name || '';
+                document.getElementById('f-delegate_name').value = d.delegate_name || '';
+                document.getElementById('f-schedule').value = d.schedule || '';
+                document.getElementById('f-location').value = d.location || '';
+                document.getElementById('f-office_hours').value = d.office_hours || '';
+                document.getElementById('f-contact_email').value = d.contact_email || '';
+                document.getElementById('f-required_materials').value = d.required_materials || '';
+                status.textContent = 'Draft filled in below — review and edit, then click Create section.';
+            } else {
+                status.textContent = data.error || 'Something went wrong.';
+            }
+        } catch (e) {
+            status.textContent = 'Could not reach the AI. Fill the form manually.';
+        }
+    });
+</script>
 {% endblock %}

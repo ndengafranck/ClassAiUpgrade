@@ -2,16 +2,55 @@
 {% block title %}New course — ClassAI{% endblock %}
 {% block content %}
 <h2>Add a course you teach</h2>
-<form method="post" action="/dashboard/courses/new" class="wide-form">
+
+<div class="ai-draft-panel">
+    <label>Describe the course to the AI (optional)
+        <textarea id="ai-description" rows="3" placeholder="e.g. It's an intro software engineering course for first-year HND students, covers basic programming, git, and teamwork on a small project"></textarea>
+    </label>
+    <button type="button" class="btn-small" id="ai-draft-btn">Generate with AI</button>
+    <span id="ai-draft-status" class="muted"></span>
+</div>
+
+<form method="post" action="/dashboard/courses/new" class="wide-form" id="course-form">
     <label>Course title
-        <input type="text" name="title" required placeholder="e.g. Software Engineering">
+        <input type="text" name="title" id="title" required placeholder="e.g. Software Engineering">
     </label>
     <label>Course code (optional)
-        <input type="text" name="code" placeholder="e.g. CS101">
+        <input type="text" name="code" id="code" placeholder="e.g. CS101">
     </label>
     <label>Description (optional)
-        <textarea name="description" rows="3" placeholder="What this course covers"></textarea>
+        <textarea name="description" id="description" rows="3" placeholder="What this course covers"></textarea>
     </label>
     <button type="submit" class="btn">Create course</button>
 </form>
+
+<script>
+    document.getElementById('ai-draft-btn').addEventListener('click', async function () {
+        const desc = document.getElementById('ai-description').value.trim();
+        const status = document.getElementById('ai-draft-status');
+        if (!desc) {
+            status.textContent = 'Type a description first.';
+            return;
+        }
+        status.textContent = 'Generating…';
+        try {
+            const res = await fetch('/dashboard/courses/ai-draft', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'description=' + encodeURIComponent(desc),
+            });
+            const data = await res.json();
+            if (data.draft) {
+                document.getElementById('title').value = data.draft.title || '';
+                document.getElementById('code').value = data.draft.code || '';
+                document.getElementById('description').value = data.draft.description || '';
+                status.textContent = 'Draft filled in below — review and edit, then click Create course.';
+            } else {
+                status.textContent = data.error || 'Something went wrong.';
+            }
+        } catch (e) {
+            status.textContent = 'Could not reach the AI. Fill the form manually.';
+        }
+    });
+</script>
 {% endblock %}

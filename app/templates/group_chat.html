@@ -5,41 +5,118 @@
     <h2>{{ classroom.display_name }} — Group chat</h2>
     <a href="/classes/{{ classroom.id }}" class="btn-small-outline">Private AI chat</a>
 </div>
-<p class="muted">Everyone in this class sees this thread. Start a message with <code>@ai</code> to ask the AI a question publicly — e.g. <code>@ai when is the next assignment due?</code></p>
+<p class="muted">Everyone in this class sees this thread live. Start a message with <code>@ai</code> to ask the AI a question publicly — e.g. <code>@ai when is the next assignment due?</code></p>
 
-<div class="chat-box" id="chat-box">
+<div class="chat-box" id="chat-box" data-class-id="{{ classroom.id }}" data-last-id="{{ thread[-1].id if thread else 0 }}">
     {% for m in thread %}
         {% if m.is_ai %}
-        <div class="msg msg-assistant">
-            <div class="bubble">
-                <span class="sender-name">ClassAI</span><br>
-                {{ m.content }}
-            </div>
+        <div class="msg msg-assistant" data-id="{{ m.id }}">
+            <div class="bubble"><span class="sender-name">ClassAI</span><br>{{ m.content }}</div>
         </div>
         {% elif m.sender_id == user.id %}
-        <div class="msg msg-user">
+        <div class="msg msg-user" data-id="{{ m.id }}">
             <div class="bubble">{{ m.content }}</div>
         </div>
         {% else %}
-        <div class="msg msg-other">
-            <div class="bubble">
-                <span class="sender-name">{{ m.sender.name if m.sender else "Unknown" }}</span><br>
-                {{ m.content }}
-            </div>
+        <div class="msg msg-other" data-id="{{ m.id }}">
+            <div class="bubble"><span class="sender-name">{{ m.sender.name if m.sender else "Unknown" }}</span><br>{{ m.content }}</div>
         </div>
         {% endif %}
     {% else %}
-        <p class="muted">No messages yet — say hello, or ask the AI something with @ai.</p>
+        <p class="muted" id="empty-hint">No messages yet — say hello, or ask the AI something with @ai.</p>
     {% endfor %}
 </div>
 
-<form method="post" action="/classes/{{ classroom.id }}/group/send" class="chat-form">
-    <input type="text" name="message" placeholder="Message the class, or @ai your question" required autofocus>
+<form method="post" action="/classes/{{ classroom.id }}/group/send" class="chat-form" id="group-chat-form">
+    <input type="text" name="message" id="message-input" placeholder="Message the class, or @ai your question" required autofocus>
     <button type="submit" class="btn">Send</button>
 </form>
 
 <script>
+(function () {
     const box = document.getElementById('chat-box');
+    const classId = box.dataset.classId;
+    const form = document.getElementById('group-chat-form');
+    const input = document.getElementById('message-input');
+    let lastId = parseInt(box.dataset.lastId || '0', 10);
+
+    function isNearBottom() {
+        return box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    }
+
+    function renderMessage(m) {
+        const empty = document.getElementById('empty-hint');
+        if (empty) empty.remove();
+
+        const wrap = document.createElement('div');
+        wrap.dataset.id = m.id;
+        if (m.is_ai) {
+            wrap.className = 'msg msg-assistant';
+            wrap.innerHTML = '<div class="bubble"><span class="sender-name">ClassAI</span><br>' + escapeHtml(m.content) + '</div>';
+        } else if (m.is_mine) {
+            wrap.className = 'msg msg-user';
+            wrap.innerHTML = '<div class="bubble">' + escapeHtml(m.content) + '</div>';
+        } else {
+            wrap.className = 'msg msg-other';
+            wrap.innerHTML = '<div class="bubble"><span class="sender-name">' + escapeHtml(m.sender_name) + '</span><br>' + escapeHtml(m.content) + '</div>';
+        }
+        box.appendChild(wrap);
+        linkifyBubbles(wrap);
+    }
+
+    function escapeHtml(s) {
+        const d = document.createElement('div');
+        d.textContent = s;
+        return d.innerHTML.replace(/\n/g, '<br>');
+    }
+
+    async function poll() {
+        try {
+            const res = await fetch('/classes/' + classId + '/group/messages?after=' + lastId);
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.messages && data.messages.length) {
+                const stick = isNearBottom();
+                data.messages.forEach(m => {
+                    if (m.id > lastId) {
+                        renderMessage(m);
+                        lastId = m.id;
+                    }
+                });
+                if (stick) box.scrollTop = box.scrollHeight;
+            }
+        } catch (e) {
+            // network hiccup -- just try again on the next tick
+        }
+    }
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const message = input.value.trim();
+        if (!message) return;
+        input.value = '';
+        input.disabled = true;
+        try {
+            await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-Requested-With': 'fetch',
+                },
+                body: 'message=' + encodeURIComponent(message),
+            });
+            await poll();
+            // AI replies can take a couple seconds -- poll a few more times shortly after
+            setTimeout(poll, 1500);
+            setTimeout(poll, 3500);
+        } finally {
+            input.disabled = false;
+            input.focus();
+        }
+    });
+
     box.scrollTop = box.scrollHeight;
+    setInterval(poll, 3000);
+})();
 </script>
 {% endblock %}

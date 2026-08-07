@@ -1,7 +1,7 @@
 import io
 import qrcode
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Form
 from fastapi.responses import RedirectResponse, HTMLResponse, StreamingResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -13,12 +13,12 @@ router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 
 
-@router.get("/join/{code}")
-def join_by_code(request: Request, code: str, db: Session = Depends(get_db)):
+def _do_join(request: Request, code: str, db: Session):
     """
-    Handles both a scanned QR code and a typed join link.
+    Shared join logic used by both the QR/link route and the typed-code form.
     - Not logged in -> send to sign-up with the code pre-filled.
-    - Logged in as a student -> enroll them right away (they can join many classes).
+    - Logged in as a student -> enroll them right away (they can join many classes,
+      any time, not just at sign-up).
     - Logged in as an instructor -> instructors don't join classes, back to dashboard.
     """
     classroom = db.query(models.ClassRoom).filter(
@@ -32,7 +32,7 @@ def join_by_code(request: Request, code: str, db: Session = Depends(get_db)):
     user = auth.get_current_user(request, db)
 
     if not user:
-        return RedirectResponse(url=f"/signup?join_code={classroom.join_code}", status_code=303)
+        return RedirectResponse(url=f"/signup?join_code={code.strip().upper()}", status_code=303)
 
     if user.role != models.Role.STUDENT:
         return RedirectResponse(url="/dashboard", status_code=303)
@@ -42,6 +42,32 @@ def join_by_code(request: Request, code: str, db: Session = Depends(get_db)):
         db.commit()
 
     return RedirectResponse(url=f"/classes/{classroom.id}", status_code=303)
+
+
+@router.get("/join/{code}")
+def join_by_code(request: Request, code: str, db: Session = Depends(get_db)):
+    """Handles a scanned QR code or a typed join link (e.g. from a share page)."""
+    return _do_join(request, code, db)
+
+
+@router.get("/join", response_class=HTMLResponse)
+def join_form(request: Request, db: Session = Depends(get_db)):
+    """A plain form for a student who has a code but no link/QR to scan."""
+    user = auth.get_current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=303)
+    if user.role != models.Role.STUDENT:
+        return RedirectResponse(url="/dashboard", status_code=303)
+    return templates.TemplateResponse("join_form.html", {"request": request, "user": user, "error": None})
+
+
+@router.post("/join")
+def join_submit(request: Request, code: str = Form(...), db: Session = Depends(get_db)):
+    if not code.strip():
+        return templates.TemplateResponse(
+            "join_form.html", {"request": request, "user": auth.get_current_user(request, db), "error": "Enter a join code."}
+        )
+    return _do_join(request, code, db)
 
 
 def _can_access_class(user: models.User, classroom: models.ClassRoom) -> bool:

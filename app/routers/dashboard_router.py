@@ -1,10 +1,10 @@
 import datetime
 from fastapi import APIRouter, Depends, Request, Form
-from fastapi.responses import RedirectResponse, HTMLResponse
+from fastapi.responses import RedirectResponse, HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
-from .. import models, auth
+from .. import models, auth, ai_engine
 from ..database import get_db
 
 router = APIRouter()
@@ -48,6 +48,28 @@ def new_course_form(request: Request, db: Session = Depends(get_db)):
     if not user or user.role == models.Role.STUDENT:
         return RedirectResponse(url="/login", status_code=303)
     return templates.TemplateResponse("course_form.html", {"request": request, "user": user})
+
+
+@router.post("/dashboard/courses/ai-draft")
+def ai_draft_course(request: Request, description: str = Form(...), db: Session = Depends(get_db)):
+    """Instructor describes the course in plain language; AI drafts the fields
+    for review. Nothing is saved here -- the instructor still reviews and
+    clicks Create on the real form."""
+    user = auth.get_current_user(request, db)
+    if not user or user.role == models.Role.STUDENT:
+        return JSONResponse({"error": "not authorized"}, status_code=401)
+
+    description = description.strip()
+    if not description:
+        return JSONResponse({"error": "Describe the course first."}, status_code=400)
+
+    draft = ai_engine.draft_course(description)
+    if not draft or not draft.get("title"):
+        return JSONResponse(
+            {"error": "Couldn't generate a draft -- AI may not be connected. Fill the form manually."},
+            status_code=200,
+        )
+    return JSONResponse({"draft": draft})
 
 
 @router.post("/dashboard/courses/new")
@@ -94,6 +116,33 @@ def course_detail(request: Request, course_id: int, db: Session = Depends(get_db
 # Sections: a specific offering of a course (its own schedule, join code,
 # students, assignments). Stored as ClassRoom rows.
 # ---------------------------------------------------------------------------
+
+@router.post("/dashboard/courses/{course_id}/sections/ai-draft")
+def ai_draft_section(request: Request, course_id: int, description: str = Form(...), db: Session = Depends(get_db)):
+    """Instructor describes the section in plain language; AI drafts the fields
+    for review. Nothing is saved here -- still needs the real form + Create click."""
+    user = auth.get_current_user(request, db)
+    if not user or user.role == models.Role.STUDENT:
+        return JSONResponse({"error": "not authorized"}, status_code=401)
+
+    course = db.query(models.Course).filter(
+        models.Course.id == course_id, models.Course.instructor_id == user.id
+    ).first()
+    if not course:
+        return JSONResponse({"error": "course not found"}, status_code=404)
+
+    description = description.strip()
+    if not description:
+        return JSONResponse({"error": "Describe the section first."}, status_code=400)
+
+    draft = ai_engine.draft_section(description, course_title=course.title)
+    if not draft:
+        return JSONResponse(
+            {"error": "Couldn't generate a draft -- AI may not be connected. Fill the form manually."},
+            status_code=200,
+        )
+    return JSONResponse({"draft": draft})
+
 
 @router.get("/dashboard/courses/{course_id}/sections/new", response_class=HTMLResponse)
 def new_section_form(request: Request, course_id: int, db: Session = Depends(get_db)):

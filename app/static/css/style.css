@@ -173,6 +173,16 @@ input:focus, textarea:focus { outline: 1px solid var(--accent); }
 .card-actions { display: flex; gap: 8px; margin-top: 14px; }
 
 .wide-form { max-width: 520px; }
+.ai-draft-panel {
+    background: var(--panel);
+    border: 1px solid var(--accent-2);
+    border-radius: var(--radius);
+    padding: 18px;
+    max-width: 520px;
+    margin-bottom: 20px;
+}
+.ai-draft-panel textarea { margin-bottom: 10px; }
+.ai-draft-panel #ai-draft-status { margin-left: 10px; font-size: 0.85rem; }
 
 .manage-grid {
     display: grid;
@@ -251,6 +261,112 @@ input:focus, textarea:focus { outline: 1px solid var(--accent); }
 .msg-assistant .bubble { background: var(--panel-2); border: 1px solid var(--accent-2); border-bottom-left-radius: 2px; }
 .msg-other .bubble { background: var(--panel-2); border: 1px solid var(--border); border-bottom-left-radius: 2px; }
 .sender-name { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+.bubble a { color: inherit; text-decoration: underline; word-break: break-all; }
+.msg-user .bubble a { color: white; }
 
 .chat-form { display: flex; gap: 10px; }
 .chat-form input { flex: 1; }
+
+/* ---------- Mobile responsiveness ---------- */
+
+/* Prevent iOS auto-zoom on focus by keeping inputs at 16px minimum */
+input, textarea, select {
+    font-size: 16px;
+}
+
+@media (max-width: 640px) {
+    .navbar {
+        padding: 14px 16px;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .nav-links a {
+        margin-left: 0;
+        margin-right: 16px;
+    }
+    .container {
+        padding: 24px 16px 60px;
+    }
+    .hero {
+        padding: 36px 0 28px;
+    }
+    .hero h1 {
+        font-size: 1.7rem;
+    }
+    .hero p {
+        font-size: 0.95rem;
+    }
+    .hero-actions {
+        flex-direction: column;
+        gap: 10px;
+    }
+    .hero-actions .btn, .hero-actions .btn-outline {
+        width: 100%;
+        text-align: center;
+    }
+    .features {
+        grid-template-columns: 1fr;
+    }
+    .dash-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+    .dash-header > div {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        width: 100%;
+    }
+    .class-grid {
+        grid-template-columns: 1fr;
+    }
+    .manage-grid {
+        grid-template-columns: 1fr;
+    }
+    .auth-card {
+        padding: 24px 20px;
+        margin: 12px auto;
+    }
+    .wide-form {
+        max-width: 100%;
+    }
+    .inline-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .inline-form input {
+        width: 100%;
+    }
+    .share-link-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .qr-panel {
+        max-width: 100%;
+    }
+    .qr-image {
+        width: 160px;
+        height: 160px;
+    }
+    .chat-box {
+        height: 60vh;
+        padding: 14px;
+    }
+    .bubble {
+        max-width: 88%;
+        font-size: 0.9rem;
+    }
+    .chat-form {
+        flex-direction: column;
+    }
+    .chat-form button {
+        width: 100%;
+    }
+    .card-actions {
+        flex-wrap: wrap;
+    }
+    .btn, .btn-outline, .btn-small, .btn-small-outline {
+        padding: 10px 16px;
+    }
+}

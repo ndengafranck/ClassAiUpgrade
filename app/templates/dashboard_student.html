@@ -1,9 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Dashboard — ClassAI{% endblock %}
 {% block content %}
-<h2>Your classes</h2>
+<div class="dash-header">
+    <h2>Your classes</h2>
+    <a href="/join" class="btn">+ Join a class</a>
+</div>
 {% if not classrooms %}
-    <p class="muted">You haven't joined a class yet. Ask your instructor for a join code, then use it on the sign-up page.</p>
+    <p class="muted">You haven't joined a class yet. Ask your instructor for a join code, then use the button above.</p>
 {% else %}
 <div class="class-grid">
     {% for c in classrooms %}

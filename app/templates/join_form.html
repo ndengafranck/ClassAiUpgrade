@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Join a class — ClassAI{% endblock %}
+{% block content %}
+<section class="auth-card">
+    <h2>Join a class</h2>
+    <p class="muted">Enter the join code your instructor gave you. You can join as many classes as you want.</p>
+    {% if error %}<p class="error">{{ error }}</p>{% endif %}
+    <form method="post" action="/join">
+        <label>Join code
+            <input type="text" name="code" placeholder="e.g. A1B2C3" required autofocus>
+        </label>
+        <button type="submit" class="btn">Join</button>
+    </form>
+</section>
+{% endblock %}

@@ -22,5 +22,30 @@
     <main class="container">
         {% block content %}{% endblock %}
     </main>
+
+    <script>
+        // Turns any URL inside a chat bubble into a clickable link.
+        // Runs on load for server-rendered messages, and can be called again
+        // for messages appended later by JS (e.g. group chat polling).
+        function linkifyBubbles(root) {
+            const scope = root || document;
+            scope.querySelectorAll('.bubble:not([data-linkified])').forEach(function (el) {
+                const urlPattern = /((https?:\/\/|www\.)[^\s<]+)/gi;
+                el.innerHTML = el.innerHTML.replace(urlPattern, function (match) {
+                    let href = match.startsWith('http') ? match : 'https://' + match;
+                    let trail = '';
+                    const trailMatch = href.match(/[)\.,;:!?\]]+$/);
+                    if (trailMatch) {
+                        trail = trailMatch[0];
+                        href = href.slice(0, -trail.length);
+                        match = match.slice(0, match.length - trail.length);
+                    }
+                    return '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + match + '</a>' + trail;
+                });
+                el.setAttribute('data-linkified', 'true');
+            });
+        }
+        document.addEventListener('DOMContentLoaded', function () { linkifyBubbles(); });
+    </script>
 </body>
 </html>
