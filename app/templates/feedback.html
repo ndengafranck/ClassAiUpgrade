@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Feedback — ClassAI{% endblock %}
+{% block content %}
+<section class="auth-card">
+    <h2>Send feedback</h2>
+    {% if sent %}
+        <p class="muted">Thanks — your feedback was sent. If you gave an email, check your inbox for a confirmation.</p>
+        <a href="/dashboard" class="btn">Back to dashboard</a>
+    {% else %}
+        <p class="muted">Found a bug, or have an idea? Tell us directly.</p>
+        {% if error %}<p class="error">{{ error }}</p>{% endif %}
+        <form method="post" action="/feedback">
+            {% if not user %}
+            <label>Your name (optional)
+                <input type="text" name="name">
+            </label>
+            <label>Your email (optional, so we can reply)
+                <input type="email" name="email">
+            </label>
+            {% endif %}
+            <label>Feedback
+                <textarea name="message" rows="5" required placeholder="What's working, what's not, what would you like to see?"></textarea>
+            </label>
+            <button type="submit" class="btn">Send feedback</button>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}

@@ -12,6 +12,18 @@ services:
         sync: false
       - key: GROQ_MODEL
         value: llama-3.3-70b-versatile
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REFRESH_TOKEN
+        sync: false
+      - key: GMAIL_SENDER_EMAIL
+        sync: false
+      - key: EMAIL_FROM_NAME
+        value: ClassAI
+      - key: ADMIN_EMAIL
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: PYTHON_VERSION

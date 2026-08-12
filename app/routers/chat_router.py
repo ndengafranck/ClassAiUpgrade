@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, Request, Form
-from fastapi.responses import RedirectResponse, HTMLResponse
+from fastapi.responses import RedirectResponse, HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
@@ -47,7 +47,10 @@ def ask(request: Request, class_id: int, question: str = Form(...), db: Session 
     if not classroom or not _user_can_access(user, classroom):
         return RedirectResponse(url="/dashboard", status_code=303)
 
+    is_ajax = request.headers.get("x-requested-with") == "fetch"
     question = question.strip()
+    answer = None
+
     if question:
         history = (
             db.query(models.ChatMessage)
@@ -59,9 +62,13 @@ def ask(request: Request, class_id: int, question: str = Form(...), db: Session 
         db.add(models.ChatMessage(classroom_id=class_id, user_id=user.id, role="user", content=question))
         db.commit()
 
+        # This call blocks until the AI responds -- the frontend shows a
+        # "typing..." indicator for exactly this duration when using AJAX.
         answer = ai_engine.answer_query(db, classroom, question, history)
 
         db.add(models.ChatMessage(classroom_id=class_id, user_id=user.id, role="assistant", content=answer))
         db.commit()
 
+    if is_ajax:
+        return JSONResponse({"ok": True, "answer": answer})
     return RedirectResponse(url=f"/classes/{class_id}", status_code=303)

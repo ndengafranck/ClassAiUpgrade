@@ -70,6 +70,20 @@
         return d.innerHTML.replace(/\n/g, '<br>');
     }
 
+    function showTyping() {
+        const wrap = document.createElement('div');
+        wrap.className = 'msg msg-assistant';
+        wrap.id = 'typing-indicator';
+        wrap.innerHTML = '<div class="bubble typing-bubble"><span class="sender-name">ClassAI</span><br><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>';
+        box.appendChild(wrap);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function removeTyping() {
+        const el = document.getElementById('typing-indicator');
+        if (el) el.remove();
+    }
+
     async function poll() {
         try {
             const res = await fetch('/classes/' + classId + '/group/messages?after=' + lastId);
@@ -94,8 +108,10 @@
         e.preventDefault();
         const message = input.value.trim();
         if (!message) return;
+        const isAiCall = /^(@ai|\/ai)\b/i.test(message);
         input.value = '';
         input.disabled = true;
+        if (isAiCall) showTyping();
         try {
             await fetch(form.action, {
                 method: 'POST',
@@ -105,11 +121,13 @@
                 },
                 body: 'message=' + encodeURIComponent(message),
             });
+            removeTyping();
             await poll();
-            // AI replies can take a couple seconds -- poll a few more times shortly after
+            // in case anything else came in around the same time
             setTimeout(poll, 1500);
             setTimeout(poll, 3500);
         } finally {
+            removeTyping();
             input.disabled = false;
             input.focus();
         }

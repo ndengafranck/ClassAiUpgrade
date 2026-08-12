@@ -166,3 +166,18 @@ class GroupMessage(Base):
 
     classroom = relationship("ClassRoom", back_populates="group_messages")
     sender = relationship("User")
+
+
+class Feedback(Base):
+    """Feedback submitted through the /feedback form. Always saved here even
+    if the email send fails or isn't configured, so nothing gets lost."""
+    __tablename__ = "feedback"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # null if submitted logged-out
+    name = Column(String, default="")
+    email = Column(String, default="")
+    message = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+
+    user = relationship("User")

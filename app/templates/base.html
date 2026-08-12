@@ -12,8 +12,10 @@
         <div class="nav-links">
             {% if request.cookies.get('classai_session') %}
                 <a href="/dashboard">Dashboard</a>
+                <a href="/feedback">Feedback</a>
                 <a href="/logout">Log out</a>
             {% else %}
+                <a href="/feedback">Feedback</a>
                 <a href="/login">Log in</a>
                 <a href="/signup" class="btn-small">Sign up</a>
             {% endif %}

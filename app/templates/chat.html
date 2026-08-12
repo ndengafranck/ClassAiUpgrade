@@ -16,17 +16,94 @@
             <div class="bubble">{{ m.content }}</div>
         </div>
     {% else %}
-        <p class="muted">No messages yet — ask your first question below.</p>
+        <p class="muted" id="empty-hint">No messages yet — ask your first question below.</p>
     {% endfor %}
 </div>
 
-<form method="post" action="/classes/{{ classroom.id }}/ask" class="chat-form">
-    <input type="text" name="question" placeholder="e.g. When is the next assignment due?" required autofocus>
+<form id="ask-form" action="/classes/{{ classroom.id }}/ask" class="chat-form">
+    <input type="text" name="question" id="question-input" placeholder="e.g. When is the next assignment due?" required autofocus>
     <button type="submit" class="btn">Ask</button>
 </form>
 
 <script>
+(function () {
     const box = document.getElementById('chat-box');
+    const form = document.getElementById('ask-form');
+    const input = document.getElementById('question-input');
+
+    function escapeHtml(s) {
+        const d = document.createElement('div');
+        d.textContent = s;
+        return d.innerHTML.replace(/\n/g, '<br>');
+    }
+
+    function addUserMessage(text) {
+        const empty = document.getElementById('empty-hint');
+        if (empty) empty.remove();
+        const wrap = document.createElement('div');
+        wrap.className = 'msg msg-user';
+        wrap.innerHTML = '<div class="bubble">' + escapeHtml(text) + '</div>';
+        box.appendChild(wrap);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function showTyping() {
+        const wrap = document.createElement('div');
+        wrap.className = 'msg msg-assistant';
+        wrap.id = 'typing-indicator';
+        wrap.innerHTML = '<div class="bubble typing-bubble"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>';
+        box.appendChild(wrap);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    function removeTyping() {
+        const el = document.getElementById('typing-indicator');
+        if (el) el.remove();
+    }
+
+    function addAssistantMessage(text) {
+        const wrap = document.createElement('div');
+        wrap.className = 'msg msg-assistant';
+        wrap.innerHTML = '<div class="bubble">' + escapeHtml(text) + '</div>';
+        box.appendChild(wrap);
+        linkifyBubbles(wrap);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const question = input.value.trim();
+        if (!question) return;
+
+        addUserMessage(question);
+        input.value = '';
+        input.disabled = true;
+        showTyping();
+
+        try {
+            const res = await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-Requested-With': 'fetch',
+                },
+                body: 'question=' + encodeURIComponent(question),
+            });
+            const data = await res.json();
+            removeTyping();
+            if (data.answer) {
+                addAssistantMessage(data.answer);
+            }
+        } catch (err) {
+            removeTyping();
+            addAssistantMessage("Sorry, something went wrong reaching the server. Try again.");
+        } finally {
+            input.disabled = false;
+            input.focus();
+        }
+    });
+
     box.scrollTop = box.scrollHeight;
+})();
 </script>
 {% endblock %}
