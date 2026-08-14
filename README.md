@@ -65,6 +65,27 @@ Visit `http://localhost:8000`.
    materials, etc.) and sends it + the question to Groq's API, so answers
    stay grounded in real data instead of hallucinating.
 
+## Setting up feedback emails (Gmail API)
+
+The `/feedback` form emails you via the Gmail API instead of SMTP (SMTP is
+blocked on Render/Railway free tiers). Recommended: use a dedicated Google
+account for ClassAI rather than your personal one — keeps things separated
+and makes the "From: ClassAI" sender name legitimate.
+
+1. Create a Google account for the project (e.g. `classai.app@gmail.com`).
+2. In [Google Cloud Console](https://console.cloud.google.com), create a
+   project, then enable the **Gmail API** (APIs & Services → Library).
+3. Configure the **OAuth consent screen** (External type), add scope
+   `https://www.googleapis.com/auth/gmail.send`, and add the ClassAI
+   account as a test user.
+4. **Credentials → Create Credentials → OAuth client ID**, type
+   **Desktop app**. Save the Client ID and Client Secret.
+5. Run `scripts/get_gmail_refresh_token.py` locally (see the script's
+   docstring) to get your refresh token via a one-time browser login.
+6. Put all six values in `.env`:
+   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`,
+   `GMAIL_SENDER_EMAIL`, `EMAIL_FROM_NAME`, `ADMIN_EMAIL`.
+
 ## Deploying
 
 Any host that runs a standard ASGI app works (Render, Railway, Fly.io).

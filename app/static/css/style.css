@@ -391,3 +391,59 @@ input, textarea, select {
     0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
     30% { transform: translateY(-5px); opacity: 1; }
 }
+
+/* ---------- DM inbox ---------- */
+.dm-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 16px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    color: var(--text);
+    text-decoration: none;
+}
+.dm-row:hover { border-color: var(--accent); }
+.unread-badge {
+    background: var(--accent);
+    color: white;
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+/* ---------- @ mention autocomplete ---------- */
+.mention-dropdown {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    margin-bottom: 6px;
+    background: var(--panel-2);
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    max-height: 180px;
+    overflow-y: auto;
+    width: 240px;
+    z-index: 20;
+    display: none;
+}
+.mention-dropdown.open { display: block; }
+.mention-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 0.9rem;
+}
+.mention-item:hover, .mention-item.active {
+    background: var(--accent);
+    color: white;
+}
+.mention-item .role-tag {
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-left: 6px;
+}
+.mention-item:hover .role-tag, .mention-item.active .role-tag { color: #e8eaf0; }
+.chat-form { position: relative; }

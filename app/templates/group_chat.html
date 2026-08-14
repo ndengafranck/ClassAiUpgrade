@@ -3,9 +3,12 @@
 {% block content %}
 <div class="dash-header">
     <h2>{{ classroom.display_name }} — Group chat</h2>
-    <a href="/classes/{{ classroom.id }}" class="btn-small-outline">Private AI chat</a>
+    <div>
+        <a href="/classes/{{ classroom.id }}/dm" class="btn-small-outline">Private messages</a>
+        <a href="/classes/{{ classroom.id }}" class="btn-small-outline">Private AI chat</a>
+    </div>
 </div>
-<p class="muted">Everyone in this class sees this thread live. Start a message with <code>@ai</code> to ask the AI a question publicly — e.g. <code>@ai when is the next assignment due?</code></p>
+<p class="muted">Everyone in this class sees this thread live. Start a message with <code>@ai</code> to ask the AI a question publicly. Type <code>@</code> and pick a name to message someone privately instead — only the two of you will see it.</p>
 
 <div class="chat-box" id="chat-box" data-class-id="{{ classroom.id }}" data-last-id="{{ thread[-1].id if thread else 0 }}">
     {% for m in thread %}
@@ -28,7 +31,8 @@
 </div>
 
 <form method="post" action="/classes/{{ classroom.id }}/group/send" class="chat-form" id="group-chat-form">
-    <input type="text" name="message" id="message-input" placeholder="Message the class, or @ai your question" required autofocus>
+    <div class="mention-dropdown" id="mention-dropdown"></div>
+    <input type="text" name="message" id="message-input" placeholder="Message the class, or @ai your question" required autofocus autocomplete="off">
     <button type="submit" class="btn">Send</button>
 </form>
 
@@ -39,9 +43,26 @@
     const form = document.getElementById('group-chat-form');
     const input = document.getElementById('message-input');
     let lastId = parseInt(box.dataset.lastId || '0', 10);
+    let peerTypingNames = [];
+    let lastTypingSent = 0;
+    let members = [];
+    let mentionActiveIndex = -1;
+
+    const mentionDropdown = document.getElementById('mention-dropdown');
+
+    fetch('/classes/' + classId + '/members')
+        .then(r => r.json())
+        .then(data => { members = data.members || []; })
+        .catch(() => {});
 
     function isNearBottom() {
         return box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    }
+
+    function escapeHtml(s) {
+        const d = document.createElement('div');
+        d.textContent = s;
+        return d.innerHTML.replace(/\n/g, '<br>');
     }
 
     function renderMessage(m) {
@@ -64,24 +85,49 @@
         linkifyBubbles(wrap);
     }
 
-    function escapeHtml(s) {
-        const d = document.createElement('div');
-        d.textContent = s;
-        return d.innerHTML.replace(/\n/g, '<br>');
-    }
-
-    function showTyping() {
+    // ---- AI typing indicator (shown right after sending an @ai message) ----
+    function showAiTyping() {
         const wrap = document.createElement('div');
         wrap.className = 'msg msg-assistant';
-        wrap.id = 'typing-indicator';
+        wrap.id = 'ai-typing-indicator';
         wrap.innerHTML = '<div class="bubble typing-bubble"><span class="sender-name">ClassAI</span><br><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>';
         box.appendChild(wrap);
         box.scrollTop = box.scrollHeight;
     }
-
-    function removeTyping() {
-        const el = document.getElementById('typing-indicator');
+    function removeAiTyping() {
+        const el = document.getElementById('ai-typing-indicator');
         if (el) el.remove();
+    }
+
+    // ---- Peer typing indicator (another student/instructor typing) ----
+    // Always re-appended at the end of the box so it stays pinned below the
+    // latest real message, whether it was just refreshed or a new message arrived.
+    function renderPeerTyping() {
+        const existing = document.getElementById('peer-typing-indicator');
+        if (existing) existing.remove();
+        if (peerTypingNames.length === 0) return;
+        const label = peerTypingNames.length === 1
+            ? peerTypingNames[0] + ' is typing'
+            : peerTypingNames.join(', ') + ' are typing';
+        const wrap = document.createElement('div');
+        wrap.className = 'msg msg-other';
+        wrap.id = 'peer-typing-indicator';
+        wrap.innerHTML = '<div class="bubble typing-bubble"><span class="sender-name">' + escapeHtml(label) + '</span><br><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>';
+        box.appendChild(wrap);
+    }
+
+    async function pollTyping() {
+        try {
+            const res = await fetch('/classes/' + classId + '/group/typing');
+            if (!res.ok) return;
+            const data = await res.json();
+            const stick = isNearBottom();
+            peerTypingNames = data.typing || [];
+            renderPeerTyping();
+            if (stick) box.scrollTop = box.scrollHeight;
+        } catch (e) {
+            // network hiccup -- try again next tick
+        }
     }
 
     async function poll() {
@@ -97,12 +143,101 @@
                         lastId = m.id;
                     }
                 });
+                renderPeerTyping(); // keep it pinned below the messages we just added
                 if (stick) box.scrollTop = box.scrollHeight;
             }
         } catch (e) {
             // network hiccup -- just try again on the next tick
         }
     }
+
+    input.addEventListener('input', () => {
+        const now = Date.now();
+        if (now - lastTypingSent > 1500) {
+            lastTypingSent = now;
+            fetch('/classes/' + classId + '/group/typing', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'fetch' },
+            }).catch(() => {});
+        }
+        updateMentionDropdown();
+    });
+
+    // ---- @ mention autocomplete: pick a name -> opens a private thread with them ----
+    function currentMentionQuery() {
+        const pos = input.selectionStart;
+        const before = input.value.slice(0, pos);
+        const match = before.match(/(?:^|\s)@([a-zA-Z]*)$/);
+        return match ? match[1] : null;
+    }
+
+    function updateMentionDropdown() {
+        const query = currentMentionQuery();
+        if (query === null) {
+            closeMentionDropdown();
+            return;
+        }
+        const matches = members.filter(m =>
+            m.name.toLowerCase().startsWith(query.toLowerCase())
+        ).slice(0, 6);
+
+        if (matches.length === 0) {
+            closeMentionDropdown();
+            return;
+        }
+
+        mentionDropdown.innerHTML = matches.map((m, i) =>
+            '<div class="mention-item' + (i === 0 ? ' active' : '') + '" data-user-id="' + m.id + '">' +
+                escapeHtml(m.name) +
+                (m.is_instructor ? '<span class="role-tag">instructor</span>' : '') +
+            '</div>'
+        ).join('');
+        mentionActiveIndex = 0;
+        mentionDropdown.classList.add('open');
+
+        mentionDropdown.querySelectorAll('.mention-item').forEach(el => {
+            el.addEventListener('mousedown', (e) => {
+                e.preventDefault(); // keep focus on input until we navigate away
+                selectMention(el.dataset.userId);
+            });
+        });
+    }
+
+    function closeMentionDropdown() {
+        mentionDropdown.classList.remove('open');
+        mentionDropdown.innerHTML = '';
+        mentionActiveIndex = -1;
+    }
+
+    function selectMention(userId) {
+        // Only that person will see anything you type from here -- so we take
+        // you straight into a real private thread rather than trying to hide
+        // part of a message that's still sitting in the shared group box.
+        window.location.href = '/classes/' + classId + '/dm/' + userId;
+    }
+
+    input.addEventListener('keydown', (e) => {
+        if (!mentionDropdown.classList.contains('open')) return;
+        const items = mentionDropdown.querySelectorAll('.mention-item');
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            mentionActiveIndex = Math.min(mentionActiveIndex + 1, items.length - 1);
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            mentionActiveIndex = Math.max(mentionActiveIndex - 1, 0);
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            const active = items[mentionActiveIndex];
+            if (active) selectMention(active.dataset.userId);
+            return;
+        } else if (e.key === 'Escape') {
+            closeMentionDropdown();
+            return;
+        } else {
+            return;
+        }
+        items.forEach((el, i) => el.classList.toggle('active', i === mentionActiveIndex));
+    });
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -111,7 +246,7 @@
         const isAiCall = /^(@ai|\/ai)\b/i.test(message);
         input.value = '';
         input.disabled = true;
-        if (isAiCall) showTyping();
+        if (isAiCall) showAiTyping();
         try {
             await fetch(form.action, {
                 method: 'POST',
@@ -121,13 +256,13 @@
                 },
                 body: 'message=' + encodeURIComponent(message),
             });
-            removeTyping();
+            removeAiTyping();
             await poll();
             // in case anything else came in around the same time
             setTimeout(poll, 1500);
             setTimeout(poll, 3500);
         } finally {
-            removeTyping();
+            removeAiTyping();
             input.disabled = false;
             input.focus();
         }
@@ -135,6 +270,7 @@
 
     box.scrollTop = box.scrollHeight;
     setInterval(poll, 3000);
+    setInterval(pollTyping, 2000);
 })();
 </script>
 {% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Private messages — {{ classroom.display_name }} — ClassAI{% endblock %}
+{% block content %}
+<div class="dash-header">
+    <h2>Private messages</h2>
+    <a href="/classes/{{ classroom.id }}/group" class="btn-small-outline">Back to group chat</a>
+</div>
+
+{% if not conversations %}
+    <p class="muted">No private conversations yet. Type @ in the group chat to message someone privately.</p>
+{% else %}
+<div class="item-list">
+    {% for c in conversations %}
+    <a href="/classes/{{ classroom.id }}/dm/{{ c.other.id }}" class="dm-row">
+        <span>{{ c.other.name }}</span>
+        {% if c.unread %}<span class="unread-badge">{{ c.unread }}</span>{% endif %}
+    </a>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

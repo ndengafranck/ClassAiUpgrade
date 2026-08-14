@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db
 from . import auth
-from .routers import auth_router, dashboard_router, chat_router, join_router, group_chat_router, feedback_router
+from .routers import auth_router, dashboard_router, chat_router, join_router, group_chat_router, feedback_router, dm_router
 
 Base.metadata.create_all(bind=engine)
 
@@ -21,6 +21,7 @@ app.include_router(chat_router.router)
 app.include_router(join_router.router)
 app.include_router(group_chat_router.router)
 app.include_router(feedback_router.router)
+app.include_router(dm_router.router)
 
 
 @app.get("/", response_class=HTMLResponse)

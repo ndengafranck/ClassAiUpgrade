@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ other.name }} — Private message — ClassAI{% endblock %}
+{% block content %}
+<div class="dash-header">
+    <h2>🔒 {{ other.name }}</h2>
+    <a href="/classes/{{ classroom.id }}/group" class="btn-small-outline">Back to group chat</a>
+</div>
+<p class="muted">Private to just the two of you — no one else in {{ classroom.display_name }} can see this.</p>
+
+<div class="chat-box" id="chat-box" data-class-id="{{ classroom.id }}" data-other-id="{{ other.id }}" data-last-id="{{ thread[-1].id if thread else 0 }}">
+    {% for m in thread %}
+        <div class="msg {{ 'msg-user' if m.sender_id == user.id else 'msg-other' }}" data-id="{{ m.id }}">
+            <div class="bubble">{{ m.content }}</div>
+        </div>
+    {% else %}
+        <p class="muted" id="empty-hint">No messages yet — say hello to {{ other.name }}.</p>
+    {% endfor %}
+</div>
+
+<form method="post" action="/classes/{{ classroom.id }}/dm/{{ other.id }}/send" class="chat-form" id="dm-form">
+    <input type="text" name="message" id="message-input" placeholder="Message {{ other.name }} privately" required autofocus>
+    <button type="submit" class="btn">Send</button>
+</form>
+
+<script>
+(function () {
+    const box = document.getElementById('chat-box');
+    const classId = box.dataset.classId;
+    const otherId = box.dataset.otherId;
+    const form = document.getElementById('dm-form');
+    const input = document.getElementById('message-input');
+    let lastId = parseInt(box.dataset.lastId || '0', 10);
+
+    function escapeHtml(s) {
+        const d = document.createElement('div');
+        d.textContent = s;
+        return d.innerHTML.replace(/\n/g, '<br>');
+    }
+
+    function isNearBottom() {
+        return box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    }
+
+    function renderMessage(m) {
+        const empty = document.getElementById('empty-hint');
+        if (empty) empty.remove();
+        const wrap = document.createElement('div');
+        wrap.dataset.id = m.id;
+        wrap.className = 'msg ' + (m.is_mine ? 'msg-user' : 'msg-other');
+        wrap.innerHTML = '<div class="bubble">' + escapeHtml(m.content) + '</div>';
+        box.appendChild(wrap);
+        linkifyBubbles(wrap);
+    }
+
+    async function poll() {
+        try {
+            const res = await fetch('/classes/' + classId + '/dm/' + otherId + '/messages?after=' + lastId);
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.messages && data.messages.length) {
+                const stick = isNearBottom();
+                data.messages.forEach(m => {
+                    if (m.id > lastId) {
+                        renderMessage(m);
+                        lastId = m.id;
+                    }
+                });
+                if (stick) box.scrollTop = box.scrollHeight;
+            }
+        } catch (e) {}
+    }
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const message = input.value.trim();
+        if (!message) return;
+        input.value = '';
+        input.disabled = true;
+        try {
+            await fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-Requested-With': 'fetch',
+                },
+                body: 'message=' + encodeURIComponent(message),
+            });
+            await poll();
+        } finally {
+            input.disabled = false;
+            input.focus();
+        }
+    });
+
+    box.scrollTop = box.scrollHeight;
+    setInterval(poll, 3000);
+})();
+</script>
+{% endblock %}

@@ -3,7 +3,7 @@ from fastapi.responses import RedirectResponse, HTMLResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
-from .. import models, auth, ai_engine
+from .. import models, auth, ai_engine, typing_state
 from ..database import get_db
 
 router = APIRouter()
@@ -67,6 +67,37 @@ def group_messages(request: Request, class_id: int, after: int = 0, db: Session 
         .all()
     )
     return JSONResponse({"messages": [_serialize(m, user.id) for m in new_messages]})
+
+
+@router.post("/classes/{class_id}/group/typing")
+def group_typing(request: Request, class_id: int, db: Session = Depends(get_db)):
+    """Called periodically by the frontend while a user has text in the
+    message box, so others see a live 'X is typing...' bubble."""
+    user = auth.get_current_user(request, db)
+    if not user:
+        return JSONResponse({"error": "not authenticated"}, status_code=401)
+
+    classroom = db.query(models.ClassRoom).filter(models.ClassRoom.id == class_id).first()
+    if not classroom or not _can_access_class(user, classroom):
+        return JSONResponse({"error": "not found"}, status_code=404)
+
+    typing_state.mark_typing(class_id, user.id, user.name)
+    return JSONResponse({"ok": True})
+
+
+@router.get("/classes/{class_id}/group/typing")
+def group_typing_status(request: Request, class_id: int, db: Session = Depends(get_db)):
+    """Polled by the frontend to know who (besides you) is currently typing."""
+    user = auth.get_current_user(request, db)
+    if not user:
+        return JSONResponse({"error": "not authenticated"}, status_code=401)
+
+    classroom = db.query(models.ClassRoom).filter(models.ClassRoom.id == class_id).first()
+    if not classroom or not _can_access_class(user, classroom):
+        return JSONResponse({"error": "not found"}, status_code=404)
+
+    names = typing_state.get_typing_names(class_id, exclude_user_id=user.id)
+    return JSONResponse({"typing": names})
 
 
 @router.post("/classes/{class_id}/group/send")
